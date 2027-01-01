@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDisplayName</key><string>ChromaComfort Bridge</string>
+  <key>CFBundleExecutable</key><string>chromad</string>
+  <key>CFBundleIdentifier</key><string>org.chromacomfort.bridge.radio</string>
+  <key>CFBundleName</key><string>ChromaComfort Bridge</string>
+  <key>CFBundleIconFile</key><string>Bridge.icns</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>1.0.0</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSUIElement</key><true/>
+  <key>NSBluetoothAlwaysUsageDescription</key><string>ChromaComfort Bridge uses Bluetooth to find your fan, control its lights and check its status.</string>
+</dict>
+</plist>
