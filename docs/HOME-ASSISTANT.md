@@ -4,16 +4,13 @@ Use Home Assistant’s RESTful switches and RESTful Command. A native integratio
 
 ## Connect the Mac
 
-1. Complete setup on the Mac. Open **Settings** in the controller at `http://127.0.0.1:8931/`.
-2. Select **Allow local network access**. After the bridge restarts, open **Settings** again and copy the bearer token.
-3. Use the Mac’s local address or a local hostname that Home Assistant can resolve. Keep the bridge on a trusted network. Port 8931 uses plain HTTP.
+Complete setup on the Mac. Keep Home Assistant and the Mac on the same [trusted home network](AGENTS.md#network-security). The bridge uses plain HTTP.
 
-Add these entries to `secrets.yaml`. Replace the example address and token. Keep the word `Bearer` and the space.
+Add these entries to `secrets.yaml`. Replace the example address with the Mac’s LAN address or a local hostname that Home Assistant can resolve.
 
 ```yaml
-chroma_state: "http://192.0.2.10:8931/state"
-chroma_cmd: "http://192.0.2.10:8931/cmd"
-chroma_auth: "Bearer YOUR_TOKEN"
+chroma_state: "http://192.0.2.10:8935/state"
+chroma_cmd: "http://192.0.2.10:8935/cmd"
 ```
 
 ## Add the switches
@@ -28,7 +25,6 @@ switch:
     state_resource: !secret chroma_state
     method: post
     headers:
-      Authorization: !secret chroma_auth
       Content-Type: application/json
     body_on: '{"type":"fan","on":true}'
     body_off: '{"type":"fan","on":false}'
@@ -42,7 +38,6 @@ switch:
     state_resource: !secret chroma_state
     method: post
     headers:
-      Authorization: !secret chroma_auth
       Content-Type: application/json
     body_on: '{"type":"backwhite"}'
     body_off: '{"type":"white","on":false}'
@@ -55,8 +50,6 @@ rest_command:
   chroma_color:
     url: !secret chroma_cmd
     method: post
-    headers:
-      Authorization: !secret chroma_auth
     content_type: application/json
     timeout: 90
     payload: >-
@@ -64,8 +57,6 @@ rest_command:
   chroma_color_off:
     url: !secret chroma_cmd
     method: post
-    headers:
-      Authorization: !secret chroma_auth
     content_type: application/json
     payload: '{"type":"coloroff"}'
 ```
@@ -87,6 +78,6 @@ data:
 
 Use RGB values from 0 to 255 and brightness from 1 to 100. The fan confirms the light mode and brightness. Look at the light to check the color. Run `rest_command.chroma_color_off` to stop color without cycling the fan.
 
-A 401 means the token is missing or expired. Turning LAN access off revokes the token. If readings stop, check **Doctor** on the Mac and close the phone app.
+If readings stop, check the address and port in `secrets.yaml`, then open **Doctor** on the Mac and close the official phone app.
 
 [RESTful Switch](https://www.home-assistant.io/integrations/switch.rest/) · [RESTful Command](https://www.home-assistant.io/integrations/rest_command/) · [API reference](AGENTS.md)
