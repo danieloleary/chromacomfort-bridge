@@ -4,6 +4,8 @@
 
 **HomeKit, Home Assistant, and MCP for the ChromaComfort fan you already own.**
 
+[![certified-by-homebridge](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/homebridge/plugins/latest/assets/badges/homebridge-chromacomfort.json&style=flat&logo=homebridge&logoColor=white&label=)](https://github.com/homebridge/plugins/wiki/Certified-by-Homebridge)
+
 [Try the live demo](https://danieloleary.github.io/chromacomfort-bridge/) · [Set up the Mac](#setup) · [How we cracked it](docs/HOW-IT-WAS-CRACKED.md)
 
 <img src="assets/demo.gif" alt="The controller turns the fan on and cycles through five colors in demo mode." width="310">
