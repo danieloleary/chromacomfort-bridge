@@ -69,6 +69,38 @@ test('registration and cache recovery keep three distinct accessory identities',
   assert.deepEqual(restored.accessories.map(a => a.UUID), ids);
 });
 
+test('one address controls both routes and existing URL pairs still work', async t => {
+  const { baseUrl } = require('./config.schema.json').schema.properties;
+  assert.match(baseUrl.default, new RegExp(baseUrl.pattern, 'v'));
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    calls.push([options.method || 'GET', url]);
+    return Response.json(state());
+  });
+  for (const config of [
+    { baseUrl: 'http://127.0.0.1:8931/' },
+    { stateUrl: 'http://127.0.0.1:8931/state', cmdUrl: 'http://127.0.0.1:8931/cmd' },
+  ]) {
+    const { platform } = start(t, config);
+    await platform.queue;
+    await platform.write(() => ({ type: 'fan', on: false }));
+    await platform.queue;
+    assert.deepEqual(calls.splice(0), [
+      ['GET', 'http://127.0.0.1:8931/state'],
+      ['POST', 'http://127.0.0.1:8931/cmd'],
+      ['GET', 'http://127.0.0.1:8931/state'],
+    ]);
+  }
+  for (const baseUrl of ['', 'file:///tmp', 'http://user:secret@localhost', 'http://localhost/state',
+    'http://localhost\\state',
+    'http://localhost?token=secret', 'http://localhost:99999', 'http://localhost/#fragment']) {
+    const { platform } = start(t, { baseUrl });
+    await platform.queue;
+    assert.equal(platform.failures, 3);
+  }
+  assert.deepEqual(calls, []);
+});
+
 test('invalid settings, stale readings and controller errors fail without logging input', async t => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json(state()));
   for (const stateUrl of ['bad url', 'http://127.0.0.1:99999/state',
@@ -86,7 +118,7 @@ test('invalid settings, stale readings and controller errors fail without loggin
   for (const invalid of [{ updated_at: new Date(Date.now() - 121000).toISOString() },
     { fanId: 42 }, { problem: 'secret' }, { error: 'secret' }, { busy: true }]) {
     fetch.mock.mockImplementation(async () => Response.json({ ...state(), ...invalid }));
-    await platform.refresh('Test');
+    await platform.refresh();
     assert.equal(platform.failures, 3);
     await assert.rejects(platform.write(() => ({ type: 'fan', on: true })));
     await platform.queue;

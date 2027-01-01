@@ -2,35 +2,35 @@
   "pluginAlias": "ChromaComfortBridge",
   "pluginType": "platform",
   "singular": true,
-  "headerDisplay": "Start the ChromaComfort controller first. The default port is 8935. For the v1.0.0 Mac installer, set both URLs to port 8931. Choosing a color replaces Favorite 1.",
+  "customUi": true,
+  "headerDisplay": "Finish setup in ChromaComfort Bridge first. Leave the address alone if the bridge runs on this Mac at port 8935.",
   "schema": {
     "type": "object",
     "properties": {
       "name": {
-        "title": "Fan name",
+        "title": "Fan name in Apple Home",
         "type": "string",
-        "default": "Bathroom Fan"
+        "default": "Bathroom Fan",
+        "minLength": 1,
+        "description": "Bathroom Fan also gives you Bathroom Light and Bathroom Color."
       },
-      "stateUrl": {
-        "title": "State URL",
+      "baseUrl": {
+        "title": "Bridge address",
         "type": "string",
-        "default": "http://127.0.0.1:8935/state",
-        "pattern": "^https?://[^/?#@]+/state$"
-      },
-      "cmdUrl": {
-        "title": "Command URL",
-        "type": "string",
-        "default": "http://127.0.0.1:8935/cmd",
-        "pattern": "^https?://[^/?#@]+/cmd$"
+        "default": "http://127.0.0.1:8935",
+        "pattern": "^https?://[^\\/?#@\\s\\\\]+/?$",
+        "description": "Use the address you open in your browser. The v1.0.0 Mac installer uses http://127.0.0.1:8931."
       },
       "pollSeconds": {
-        "title": "Check the bridge every (seconds)",
+        "title": "Seconds between checks",
         "type": "integer",
         "minimum": 5,
         "maximum": 60,
-        "default": 15
+        "default": 15,
+        "description": "Choose 5 to 60 seconds. Start with 15."
       }
     }
   },
-  "footerDisplay": "Unofficial. Not affiliated with or endorsed by Broan-NuTone."
+  "layout": ["name", "baseUrl", "pollSeconds"],
+  "footerDisplay": "Choosing a color in Apple Home replaces Favorite 1 on the fan. Unofficial. Not affiliated with or endorsed by Broan-NuTone."
 }

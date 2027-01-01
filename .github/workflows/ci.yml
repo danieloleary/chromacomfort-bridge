@@ -19,11 +19,13 @@ jobs:
       - name: Check the controller and clients
         run: |
           bash -n install.sh
-          for script in daemon/*.js gui/*.js homebridge/*.js mcp/*.js; do node --check "$script"; done
+          for script in daemon/*.js gui/*.js homebridge/*.js homebridge/homebridge-ui/*.js homebridge/homebridge-ui/public/*.js mcp/*.js; do node --check "$script"; done
           node daemon/check.js
           node gui/embed.js --check
           cmp gui/index.html docs/controller.html
           cmp assets/hero.webp docs/hero.webp
+          cmp assets/icon.png homebridge/icon.png
+          cmp docs/icon.png homebridge/homebridge-ui/public/icon.png
       - name: Test the Homebridge platform with simulated controller responses
         run: |
           npm ci --prefix homebridge --ignore-scripts --no-audit --no-fund

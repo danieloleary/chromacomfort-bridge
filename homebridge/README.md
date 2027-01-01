@@ -1,27 +1,63 @@
+<img src="https://raw.githubusercontent.com/danieloleary/chromacomfort-bridge/50a76357f0b71b1a474a5c07b6b4f304218582db/homebridge/icon.png" width="96" alt="The smiling ChromaComfort fan grille">
+
 # ChromaComfort Bridge for Homebridge
 
-Set up the [ChromaComfort controller](https://github.com/danieloleary/chromacomfort-bridge#setup) first. The controller handles Bluetooth. This plugin talks to it over HTTP. Install **homebridge-chromacomfort** in the Homebridge UI or use the global npm prefix that your Homebridge service loads.
+Turn on the bathroom fan from Apple Home. Use the white light for getting ready and the color light for winding down. A nearby Mac runs [ChromaComfort Bridge](https://github.com/danieloleary/chromacomfort-bridge#setup) and talks to the fan over Bluetooth.
+
+**Choosing a color replaces Favorite 1 on the fan.** The fan reports brightness and mode. The bridge remembers the last color you chose.
+
+## Install
+
+Finish setup in ChromaComfort Bridge first. Keep the Mac awake and within Bluetooth range. Use Homebridge 2 with Node 22.20 or later in the 22 series, Node 24 or Node 26.
+
+Search for **homebridge-chromacomfort** in Homebridge, or install it in the global npm prefix used by your Homebridge service.
 
 ```sh
 npm install -g homebridge-chromacomfort
 ```
 
-Add **ChromaComfort Bridge** in Homebridge. Check the controller's address with a read-only GET to `/state`. Look for `reached`, `bluetooth` and `maxrun`. The plugin defaults to loopback port 8935. For the v1.0.0 Mac installer on the same host, use port 8931 for both URLs. For manual setup, add this object once to the platforms array, save and restart Homebridge.
+## Connect the fan
+
+1. Open **ChromaComfort Bridge** in Homebridge. Leave **Fan name in Apple Home** as Bathroom Fan or use your room name followed by Fan.
+2. Enter the address you use to open the bridge in a browser. Keep http://127.0.0.1:8935 for the default local bridge. If you used the v1.0.0 Mac installer, enter http://127.0.0.1:8931.
+3. Select **Check again**. When the page says **Bridge and fan reached**, check the model and auto-off limits. Leave the check interval at 15 seconds to start.
+4. Save and restart Homebridge. Look for Bathroom Fan, Bathroom Light and Bathroom Color in Apple Home.
+
+The settings page reads the last reported status on this computer. It can show **Not reported** on older controllers that lack model information. Change the limits in the ChromaComfort app.
+
+## Manual setup
+
+Add one entry to the Homebridge platforms array. This example uses the default address.
 
 ```json
 {
   "platform": "ChromaComfortBridge",
   "name": "Bathroom Fan",
-  "stateUrl": "http://127.0.0.1:8931/state",
-  "cmdUrl": "http://127.0.0.1:8931/cmd",
+  "baseUrl": "http://127.0.0.1:8935",
   "pollSeconds": 15
 }
 ```
 
-The plugin adds a fan, a white light and a color light. The fan has on and off controls. Choosing a color replaces Favorite 1. After a restart, select a hue before turning on the color light. Turning off color leaves the fan and timer alone. The bridge reports unavailable when it loses the fan. Apple Home can return before a slow Bluetooth transaction finishes. Check the tile again after the next poll.
+Existing `stateUrl` and `cmdUrl` settings still work together. To switch to one address, remove both and set `baseUrl` to their shared origin. The plugin adds the `/state` and `/cmd` paths for you.
 
-Requires Homebridge 2 and Node 22.20+, 24 or 26. The public controller installer requires macOS. The plugin expects both URLs to share an origin and accepts no bearer token. Use loopback for the v1.0.0 controller. On a LAN with an unauthenticated controller, anyone on that network can operate the fan. Keep it on a trusted network. HTTP sends data in plain text.
+Use loopback for the Mac installer. The plugin works with a trusted HTTP or HTTPS controller that needs no bearer token. Anyone with network access to an unprotected controller can operate the fan. HTTP sends data in plain text.
 
-The plugin reports a communication error for readings over two minutes old. An unconfirmed write returns an error after 2.5 seconds while the controller finishes the request. Check the next poll before retrying. If the controller has forgotten the last color, choose a hue before switching on the color light.
+## What you can control
+
+- **Fan** switches ventilation on or off at one speed.
+- **Light** switches to white and adjusts brightness.
+- **Color** sets the hue and brightness. Turning it off leaves the fan and timer alone.
+
+## If Apple Home shows No Response
+
+| What you see | What to try |
+| --- | --- |
+| The bridge is offline | Open the address on the Homebridge computer. Check the port and start ChromaComfort Bridge. |
+| The fan is busy or unreachable | Check the wall switch and Bluetooth. Close the official phone app and check again. |
+| The reading is old | Homebridge treats readings over two minutes old as unavailable. Check the controller for a fresh reading. |
+| A command times out | Apple Home can report an error after 2.5 seconds while the bridge finishes. Wait for the next check before retrying. |
+| Color will not turn on after a restart | Choose a hue first if the bridge has forgotten the last color. |
+
+[Controller setup](https://github.com/danieloleary/chromacomfort-bridge#setup) · [Report a problem](https://github.com/danieloleary/chromacomfort-bridge/issues)
 
 Unofficial. Not affiliated with or endorsed by Broan-NuTone.
