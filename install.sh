@@ -44,7 +44,7 @@ done
 trap 'fail "Installation stopped. Check free space and your internet connection, then run the installer again."' ERR
 mkdir -p "$agents" "$root" "$HOME/Applications"
 node=$(command -v node || true)
-if [[ -z "$node" ]] || ! "$node" -e 'process.exit(Number(process.versions.node.split(".")[0]) < 22)' 2>/dev/null; then
+if [[ -z "$node" ]] || ! "$node" -e 'process.exit(Number(process.versions.node.split(".")[0]) < 22 ? 1 : 0)' 2>/dev/null; then
   case $(uname -m) in
     arm64) arch=arm64; hash=a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14 ;;
     x86_64) arch=x64; hash=584e8ea7a28ae61bd74d550c23883026b6febf7c0def35588a0ff62128875272 ;;
