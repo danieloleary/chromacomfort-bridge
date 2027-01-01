@@ -36,9 +36,13 @@ Now a Mac nearby does the work. Tap a color in the browser. Turn on the fan in A
 | FG800RGB | Expected, same family |
 | AER110RGBL, AERN110RGBL and other AER models | Unsupported |
 
-If you have one of the expected models, [tell us what worked](https://github.com/danieloleary/chromacomfort-bridge/issues/new). Include the model and what the wizard showed. Leave out device IDs and tokens.
+If you have one of the expected models, [tell us what worked](https://github.com/danieloleary/chromacomfort-bridge/issues/new). Include the model and what the wizard showed. Leave out device IDs.
 
 This bridge requires a Mac. For other setups, see the [Linux bridge](https://github.com/Relkci/ChromaComfort-HomeAssistant-Control), the [ESP32 BLE work](https://github.com/widowsson7/chromacomfort-ble-mqtt) and the [community Home Assistant project that lists AER models](https://github.com/seeloesix/chromacomfort_hass_int).
+
+## Network security
+
+ChromaComfort Bridge is built for a trusted home network. The phone GUI connects to the Mac over your home LAN. Anyone on that network can reach the API and control the fan and lights without a token. Do not expose the bridge beyond your home network.
 
 ## Setup
 
@@ -52,7 +56,7 @@ Paste this into Terminal on the Mac. The installer checks the ports, installs th
 dir=$(mktemp -d) && curl -fsSL https://github.com/danieloleary/chromacomfort-bridge/releases/download/v1.0.0/ChromaComfort-Bridge.tar.gz | tar -xz -C "$dir" && "$dir/install.sh"
 ```
 
-The browser opens at [the local controller](http://127.0.0.1:8931/). Click **Allow** when macOS asks for Bluetooth access. The wizard shows the signal as soon as it finds the fan. If there’s more than one, pick yours. No address, PIN or config file to type.
+The installer opens the controller in your browser. The home brain uses [http://127.0.0.1:8935/](http://127.0.0.1:8935/) on the Mac. Click **Allow** when macOS asks for Bluetooth access. The wizard shows the signal as soon as it finds the fan. If there’s more than one, pick yours. No address, PIN or config file to type.
 
 **Test the fan** checks the link, reads status and briefly runs the fan. **Try green** is optional. It overwrites Favorite 1 and asks you to confirm the color by eye.
 
@@ -66,7 +70,7 @@ The browser opens at [the local controller](http://127.0.0.1:8931/). Click **All
 
 ### One controller, three places
 
-- **On your Mac** the brain serves the real controls. Under **Settings**, enable local network access to use them from another device. The Mac generates a bearer token. Keep it on your trusted network.
+- **On your Mac or phone** open the controller in a browser. On your phone, replace `127.0.0.1` with the Mac’s LAN address and keep the same port.
 - **In a Muse Space** the same HTML can use a configured API base. It shows live controls when the Mac is reachable and demo mode when it’s away. The Space is a separate build.
 - **On GitHub Pages** the [demo](https://danieloleary.github.io/chromacomfort-bridge/) runs entirely in your browser. Try **Simulate busy fan** and **Simulate restart** in Settings.
 
@@ -82,7 +86,7 @@ Add **ChromaComfort Bridge** in Homebridge and restart it. You get a fan, a whit
 
 ### Home Assistant
 
-Use the [REST setup](docs/HOME-ASSISTANT.md) for fan and light switches, a color action and state polling. The guide shows where to put the token. A native integration is on the roadmap.
+Use the [REST setup](docs/HOME-ASSISTANT.md) for fan and light switches, a color action and state polling. A native integration is on the roadmap.
 
 ### MCP (experimental)
 
@@ -93,7 +97,7 @@ npm ci --prefix mcp
 node mcp/server.js --demo
 ```
 
-Point your agent at the absolute path to `mcp/server.js` over stdio. Drop `--demo` to use the Mac’s fan. Try `chroma_run_fan_for` with `{"minutes":20}`. The timer stops the fan and both lights.
+Point your agent at the absolute path to `mcp/server.js` over stdio. Drop `--demo` and set `CHROMA_API` to the [brain’s base URL](docs/AGENTS.md#connection) to use the Mac’s fan. Try `chroma_run_fan_for` with `{"minutes":20}`. The timer stops the fan and both lights.
 
 [Client setup](mcp/README.md) · [Live MCP session](docs/MCP-TEST.md) · [Agent and HTTP reference](docs/AGENTS.md)
 
