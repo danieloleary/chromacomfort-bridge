@@ -1,24 +1,28 @@
-# Home Assistant with ChromaComfort Bridge
+# ChromaComfort Bridge in Home Assistant
 
-Use Home Assistant’s RESTful switches and RESTful Command. A native integration is on the roadmap.
+The Mac talks to the fan over Bluetooth. Home Assistant asks the Mac for the last reading and sends it commands. You’ll get a fan switch, a white light switch and an action for color.
 
-## Connect the Mac
+## Find the Mac
 
-1. Complete setup on the Mac. Open **Settings** in the controller at `http://127.0.0.1:8931/`.
-2. Select **Allow local network access**. After the bridge restarts, open **Settings** again and copy the bearer token.
-3. Use the Mac’s local address or a local hostname that Home Assistant can resolve. Keep the bridge on a trusted network. Port 8931 uses plain HTTP.
+Finish [setup](../README.md#setup) first. Use the Mac’s LAN address or a hostname Home Assistant can resolve. On our Mac the bridge listens on 8935. Open `/state` from a second device and look for `bluetooth`, `reached` and `timer_until` in the JSON.
 
-Add these entries to `secrets.yaml`. Replace the example address and token. Keep the word `Bearer` and the space.
+Anyone on the live bridge’s network can control the fan and lights. Keep it on a trusted home network. HTTP sends everything in plain text.
 
-```yaml
-chroma_state: "http://192.0.2.10:8931/state"
-chroma_cmd: "http://192.0.2.10:8931/cmd"
-chroma_auth: "Bearer YOUR_TOKEN"
-```
+If you installed v1.0.0, use the port your installer opened. On the Mac, open **Settings** and choose **Allow local network access**. After the bridge restarts, open **Settings** again and copy the bearer token. Keep it private.
 
 ## Add the switches
 
-Merge the entries into the existing `switch` and `rest_command` sections of `configuration.yaml`. Each switch reads the bridge’s last status and sends a JSON POST for changes.
+Put these entries in `secrets.yaml`. Replace `192.0.2.10` with your Mac’s address. For v1.0.0, change both ports and replace `YOUR_TOKEN`. Keep `Bearer` and the space.
+
+```yaml
+chroma_state: "http://192.0.2.10:8935/state"
+chroma_cmd: "http://192.0.2.10:8935/cmd"
+chroma_auth: "Bearer YOUR_TOKEN"
+```
+
+For the live bridge on 8935, leave out `chroma_auth` and all four `Authorization` lines below. Leave out the empty `headers:` under `chroma_color` and `chroma_color_off` too.
+
+Merge these entries into `switch` and `rest_command` in `configuration.yaml`. For an FG600RGB or FG800RGB cover, skip the fan switch. The wall switch runs the fan.
 
 ```yaml
 switch:
@@ -70,11 +74,13 @@ rest_command:
     payload: '{"type":"coloroff"}'
 ```
 
-Check the configuration and restart Home Assistant. Try the fan switch, then the white light. Polling every 15 seconds reads the cached status. The Mac refreshes the fan roughly once a minute and after each command.
+Check the configuration and restart Home Assistant. Try the fan switch, then the white light. Home Assistant checks the cached state every 15 seconds. The Mac reads the fan about once a minute and after each command.
+
+Give the Mac time to answer. A command can take about 20 seconds. If a call times out, check the state before you send it again.
 
 ## Set a color
 
-**This replaces Favorite 1.** In **Developer tools → Actions**, run the following action in YAML mode.
+The fan saves one color. This action replaces Favorite 1. Open **Developer tools → Actions**, switch to YAML mode and try green.
 
 ```yaml
 action: rest_command.chroma_color
@@ -85,8 +91,12 @@ data:
   brightness: 65
 ```
 
-Use RGB values from 0 to 255 and brightness from 1 to 100. The fan confirms the light mode and brightness. Look at the light to check the color. Run `rest_command.chroma_color_off` to stop color without cycling the fan.
+Use three RGB values from 0 to 255 and a brightness from 1 to 100. The fan reports the mode and brightness. Look at the light to check the color. Run `rest_command.chroma_color_off` to turn off color and leave the fan alone.
 
-A 401 means the token is missing or expired. Turning LAN access off revokes the token. If readings stop, check **Doctor** on the Mac and close the phone app.
+## If the switches stop updating
 
-[RESTful Switch](https://www.home-assistant.io/integrations/switch.rest/) · [RESTful Command](https://www.home-assistant.io/integrations/rest_command/) · [API reference](AGENTS.md)
+Open **Doctor** on the Mac. Check the wall switch and close the phone app. If you get a 401 from v1.0.0, check the token. Turning off LAN access revokes it.
+
+A [native integration](https://github.com/danieloleary/chromacomfort-bridge/issues/31) is on the backlog.
+
+[RESTful Switch](https://www.home-assistant.io/integrations/switch.rest/) · [RESTful Command](https://www.home-assistant.io/integrations/rest_command/) · [Bridge commands](AGENTS.md)

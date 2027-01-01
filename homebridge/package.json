@@ -2,7 +2,7 @@
   "name": "homebridge-chromacomfort",
   "displayName": "ChromaComfort Bridge",
   "version": "1.0.0",
-  "description": "Fan, white light and color light for ChromaComfort Bridge. Unofficial. Not affiliated with or endorsed by Broan-NuTone.",
+  "description": "Use ChromaComfort Bridge on your Mac to switch the fan and dim the white or color light in Apple Home. Unofficial. Broan-NuTone has no affiliation with this plugin and hasn’t endorsed it.",
   "main": "index.js",
   "type": "commonjs",
   "keywords": [

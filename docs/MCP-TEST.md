@@ -1,6 +1,12 @@
-# Live MCP session
+# A fan run over MCP
 
-On December 31, 2026 Pacific time, `node mcp/smoke.js --live` started the experimental server over stdio against an SPKN110RGBL. The client printed the returned tool names, call arguments and complete structured state. Times are UTC. The fan reported off, on, off, then off again on a fresh read. The brightness register and remembered RGB can remain populated while all lights are off. No color command was sent.
+We asked four questions of an SPKN110RGBL. Was the fan off? Did it turn on? Did `chroma_all_off` stop it? Would a fresh read agree? Yes to all four.
+
+We ran `node mcp/smoke.js --live` on December 31, 2026, Pacific time. The client started the experimental MCP server over stdio and printed the tool names, arguments and full replies. The timestamps below are UTC.
+
+Look at `brightness` and `last_color_rgb`. Both stay put while every light is off. We sent no color command. The fan reports the mode and brightness. The bridge remembers the last color it sent.
+
+Read your live limits from `/state` under `maxrun`. The numbers in this transcript are what the bridge reported that night.
 
 ```text
 tools/list ["chroma_get_state","chroma_fan","chroma_white_light","chroma_set_color","chroma_set_brightness","chroma_run_fan_for","chroma_run_color_for","chroma_timer","chroma_all_off","chroma_set_max_run"]

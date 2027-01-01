@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ChromaComfort Bridge</title>
-<meta name="description" content="HomeKit, Home Assistant, and MCP for the ChromaComfort fan you already own. Try the controls with a simulated fan.">
+<meta name="description" content="Try the ChromaComfort fan and light controls in your browser. A nearby Mac runs the real fan and turns it off on a timer.">
 <style>
 *{box-sizing:border-box}body{margin:0;color:#162949;background:#f9f1e3;font:18px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 header{background:#071b40;text-align:center}img{display:block;width:100%;max-width:1220px;margin:auto}
@@ -15,16 +15,16 @@ iframe{width:100%;height:885px;border:0;border-radius:32px;box-shadow:0 14px 40p
 footer{text-align:center;font-size:14px;padding:32px 20px;color:#505669}
 @media(max-width:760px){main{display:block;padding:26px 16px}iframe{margin:20px auto;max-width:440px}h1{font-size:26px}body{font-size:16px}}
 </style>
-<header><img src="hero.webp" alt="ChromaComfort Bridge. Set it once. Forget it forever."></header>
+<header><img src="hero.webp" alt="ChromaComfort Bridge"></header>
 <main>
 <article>
-<h1>HomeKit, Home Assistant, and MCP for the ChromaComfort fan you already own.</h1>
-<p>Our bathroom fan could light up in any color. The app had stopped talking to it. We wanted to say “fan for 20 minutes” and get on with the day.</p>
-<p>We worked out what the fan listens for over Bluetooth. Now a Mac nearby can run the fan, dim the lights and shut them off when the timer ends.</p>
-<p>Try a color here. This is the same controller, running a simulated fan in your browser. In Settings you can make the fan busy or restart it and see what it forgets.</p>
+<h1>We left the bathroom fan on all night.</h1>
+<p>We only wanted half an hour. The fan worked. The light worked. The app had stopped talking to both.</p>
+<p>Now a Mac talks to the fan over Bluetooth. Tap Fan, then 20 min. When the timer runs out, the fan and the lights turn off together.</p>
+<p>This fan lives in your browser. Pick a color, then try Simulate restart in Settings. The fan keeps its favorite. See what the controller forgets.</p>
 <nav><a class="install" href="https://github.com/danieloleary/chromacomfort-bridge#setup">Install on a Mac</a><a href="https://github.com/danieloleary/chromacomfort-bridge/blob/main/docs/HOW-IT-WAS-CRACKED.md">How we figured it out</a></nav>
 </article>
 <iframe src="controller.html?demo=1" title="ChromaComfort Bridge interactive demo" sandbox="allow-scripts"></iframe>
 </main>
-<footer>Unofficial. Not affiliated with or endorsed by Broan-NuTone.</footer>
+<footer>Thanks to Relkci, widowsson7 and seeloesix for sharing their work on ChromaComfort.</footer>
 </html>
