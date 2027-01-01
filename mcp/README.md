@@ -1,22 +1,22 @@
 # chromacomfort-mcp (experimental)
 
-Run `npm ci --prefix mcp` from the project folder. Use Node 24 and point your MCP client at the absolute path to `mcp/server.js` over stdio.
+Use Node 24. Install with `npm install -g chromacomfort-mcp` and configure your MCP client to launch the server over stdio. Start with the simulator.
 
 ```json
 {
   "mcpServers": {
     "chromacomfort-mcp": {
-      "command": "node",
-      "args": ["/path/to/chromacomfort-bridge/mcp/server.js", "--demo"]
+      "command": "chromacomfort-mcp",
+      "args": ["--demo"]
     }
   }
 }
 ```
 
-Remove `--demo` for the real fan on the same Mac. The default API is `http://127.0.0.1:8931`. For a trusted LAN set `CHROMA_API` and `CHROMA_TOKEN` in the client environment. Keep the token private. The demo runs entirely in the server process.
+The demo runs entirely in the server process. For the real fan, complete [controller setup](https://github.com/danieloleary/chromacomfort-bridge#setup) and remove `--demo`. The default API is `http://127.0.0.1:8931` for the v1.0.0 installer. Set `CHROMA_API` in the client environment if your controller uses another address. For the v1.0.0 controller on a trusted LAN, enable LAN access in Settings and set `CHROMA_TOKEN` privately.
 
 Try `chroma_get_state`, then `chroma_run_fan_for` with `{"minutes":20}`. The timer stops both lights and the fan. Color tools overwrite Favorite 1. The returned RGB is last-commanded only. The fan reports mode and brightness, and cannot report hue.
 
-[Tools and safety rules](../docs/AGENTS.md) · [Live session](../docs/MCP-TEST.md)
+[Tools and safety rules](https://github.com/danieloleary/chromacomfort-bridge/blob/main/docs/AGENTS.md) · [Live session](https://github.com/danieloleary/chromacomfort-bridge/blob/main/docs/MCP-TEST.md)
 
 Unofficial. Not affiliated with or endorsed by Broan-NuTone.

@@ -2,7 +2,7 @@
   "pluginAlias": "ChromaComfortBridge",
   "pluginType": "platform",
   "singular": true,
-  "headerDisplay": "Run ChromaComfort Bridge on this Mac first. The default settings connect automatically. Choosing a color replaces Favorite 1.",
+  "headerDisplay": "Start the ChromaComfort controller first. The default port is 8935. For the v1.0.0 Mac installer, set both URLs to port 8931. Choosing a color replaces Favorite 1.",
   "schema": {
     "type": "object",
     "properties": {
@@ -10,6 +10,16 @@
         "title": "Fan name",
         "type": "string",
         "default": "Bathroom Fan"
+      },
+      "stateUrl": {
+        "title": "State URL",
+        "type": "string",
+        "default": "http://127.0.0.1:8935/state"
+      },
+      "cmdUrl": {
+        "title": "Command URL",
+        "type": "string",
+        "default": "http://127.0.0.1:8935/cmd"
       },
       "pollSeconds": {
         "title": "Check the bridge every (seconds)",

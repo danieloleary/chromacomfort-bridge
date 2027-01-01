@@ -18,22 +18,40 @@ async function request(url, command) {
       body: JSON.stringify(command),
     }),
   });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const result = await response.json();
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error(response.ok ? 'Expected ChromaComfort state in JSON' : `HTTP ${response.status}`);
+  }
+  if (!response.ok && !result?.error) throw new Error(`HTTP ${response.status}`);
   if (result?.error != null) throw new Error(String(result.error));
   return result;
 }
 
+function endpoint(url) {
+  try {
+    const { origin, pathname } = new URL(url);
+    return origin + pathname;
+  } catch {
+    return 'invalid URL';
+  }
+}
+
 function validateState(state) {
+  if (typeof state?.reached !== 'boolean' || !state.bluetooth || !state.maxrun) {
+    throw new Error('Expected ChromaComfort state');
+  }
   if (!state.reached || state.busy || state.unreachable || state.problem || !state.updated_at) {
-    throw new Error('Fan unavailable. Check Bluetooth and the wall switch.');
+    throw new Error(state.problem || 'Fan unavailable. Check Bluetooth and the wall switch.');
   }
   const { brightness, last_color_rgb: rgb } = state;
-  if (['fan', 'white', 'rgb_on', 'favorite'].some(key => typeof state[key] !== 'boolean')
+  if (!Number.isFinite(Date.parse(state.updated_at))
+    || ['fan', 'white', 'rgb_on', 'favorite', 'sweep'].some(key => typeof state[key] !== 'boolean')
     || (brightness !== null && !(Number.isFinite(brightness) && brightness >= 0 && brightness <= 100))
     || (rgb !== null && !(Array.isArray(rgb) && rgb.length === 3
       && rgb.every(value => Number.isInteger(value) && value >= 0 && value <= 255)))) {
-    throw new Error('Invalid ChromaComfort Bridge state');
+    throw new Error('Invalid ChromaComfort state');
   }
 }
 
@@ -68,8 +86,8 @@ class ChromaComfortBridge {
     this.log = log;
     this.api = api;
     this.name = config.name || 'Bathroom Fan';
-    this.stateUrl = config.stateUrl || 'http://127.0.0.1:8931/state';
-    this.cmdUrl = config.cmdUrl || 'http://127.0.0.1:8931/cmd';
+    this.stateUrl = config.stateUrl || 'http://127.0.0.1:8935/state';
+    this.cmdUrl = config.cmdUrl || 'http://127.0.0.1:8935/cmd';
     this.pollSeconds = Number.isInteger(config.pollSeconds) && config.pollSeconds >= 1
       && config.pollSeconds <= 86400 ? config.pollSeconds : 15;
     this.cached = new Map();
@@ -97,7 +115,7 @@ class ChromaComfortBridge {
     const { Service, Characteristic: C, Categories } = this.api.hap;
     const base = this.name.replace(/ Fan$/i, '');
     const fan = this.service('fan', this.name, Service.Fanv2, Categories.FAN);
-    const white = this.service('white', `${base} White`, Service.Lightbulb, Categories.LIGHTBULB);
+    const white = this.service('white', `${base} Light`, Service.Lightbulb, Categories.LIGHTBULB);
     const color = this.service('color', `${base} Color`, Service.Lightbulb, Categories.LIGHTBULB);
 
     this.bind(fan, C.Active, () => Number(this.state.fan),
@@ -120,10 +138,28 @@ class ChromaComfortBridge {
     const uuid = this.api.hap.uuid.generate(`${PLUGIN}:${key}`);
     const cached = this.cached.get(uuid);
     const accessory = cached || new this.api.platformAccessory(name, uuid, category);
+    const renamed = accessory.displayName !== name;
+    if (renamed) accessory.displayName = name;
+    const info = accessory.getService(this.api.hap.Service.AccessoryInformation);
+    if (info) {
+      const HC = this.api.hap.Characteristic;
+      info.setCharacteristic(HC.Name, name);
+      info.setCharacteristic(HC.Manufacturer, 'Broan-NuTone');
+      info.setCharacteristic(HC.Model, 'ChromaComfort');
+      info.setCharacteristic(HC.SerialNumber, `${uuid.replace(/-/g, '').slice(0, 16).toUpperCase()}-${key.toUpperCase()}`);
+      try { info.setCharacteristic(HC.FirmwareRevision, require('./package.json').version); } catch { /* keep default */ }
+    }
+    (this.accessories ||= []).push({ accessory, key });
     const service = accessory.getService(type) || accessory.addService(type, name);
+    service.setCharacteristic(this.api.hap.Characteristic.Name, name);
+    if (service.testCharacteristic(this.api.hap.Characteristic.ConfiguredName)) {
+      service.setCharacteristic(this.api.hap.Characteristic.ConfiguredName, name);
+    }
     service.setPrimaryService(true);
     if (!cached) {
       this.api.registerPlatformAccessories(PLUGIN, PLATFORM, [accessory]);
+    } else if (renamed) {
+      this.api.updatePlatformAccessories([accessory]);
     }
     this.log.info(`${cached ? 'Restored' : 'Registered'} ${name} (${type.name})`);
     return service;
@@ -149,6 +185,17 @@ class ChromaComfortBridge {
     return this.state.rgb_on || this.state.favorite || this.state.sweep;
   }
 
+  applyInfo() {
+    if (!this.state?.fanId || !this.accessories) return;
+    const HC = this.api.hap.Characteristic;
+    for (const { accessory, key } of this.accessories) {
+      const info = accessory.getService(this.api.hap.Service.AccessoryInformation);
+      if (!info) continue;
+      if (this.state.model?.id) info.setCharacteristic(HC.Model, this.state.model.id);
+      info.setCharacteristic(HC.SerialNumber, `${this.state.fanId.slice(0, 16)}-${key}`);
+    }
+  }
+
   setColor(hue, saturation) {
     this.hue = hue;
     this.saturation = saturation;
@@ -171,21 +218,29 @@ class ChromaComfortBridge {
   async refresh(source) {
     let state;
     try {
+      const stateOrigin = new URL(this.stateUrl).origin;
+      if (stateOrigin !== new URL(this.cmdUrl).origin) {
+        throw new Error(`Command URL ${endpoint(this.cmdUrl)} points to a different bridge`);
+      }
       state = await request(this.stateUrl);
       validateState(state);
     } catch (error) {
-      if (this.failures < 3) {
-        this.failures = 3;
-        this.log.warn(`ChromaComfort Bridge unavailable: ${error.message}`);
-        this.updateCharacteristics();
+      const reason = error.cause?.code || error.message;
+      if (this.lastFailure !== reason) {
+        this.log.warn(`ChromaComfort Bridge unavailable at ${endpoint(this.stateUrl)}: ${reason}`);
+        this.lastFailure = reason;
       }
+      this.failures = 3;
+      this.updateCharacteristics();
       return;
     }
+    this.lastFailure = null;
     const recovered = this.failures >= 3;
     const fanChanged = !this.receivedState || this.state.fan !== state.fan;
     this.failures = 0;
     this.receivedState = true;
     this.state = state;
+    this.applyInfo();
     if (state.brightness > 0) this.brightness = Math.round(state.brightness);
     this.rgb = state.last_color_rgb;
     if (state.last_color_rgb) {
@@ -194,7 +249,7 @@ class ChromaComfortBridge {
       this.saturation = saturation;
     }
     this.updateCharacteristics();
-    if (recovered) this.log.info('ChromaComfort Bridge responding again');
+    if (recovered) this.log.info(`ChromaComfort Bridge responding at ${endpoint(this.stateUrl)}`);
     if (fanChanged || recovered) {
       this.log.info(`${source} /state fan=${state.fan}`);
     }
@@ -212,6 +267,7 @@ class ChromaComfortBridge {
     this.pending++;
     const operation = this.queue.then(async () => {
       if (this.stopped) return;
+      if (this.failures >= 3) throw new Error('Wait for verified ChromaComfort state.');
       const command = makeCommand();
       if (!command) return;
       for (const item of [command].flat()) {
@@ -221,7 +277,7 @@ class ChromaComfortBridge {
     this.queue = operation.catch(error => {
       this.failures = 3;
       this.updateCharacteristics();
-      this.log.warn(`ChromaComfort Bridge command failed: ${error.message}`);
+      this.log.warn(`ChromaComfort Bridge command failed at ${endpoint(this.cmdUrl)}: ${error.message}`);
     }).then(async () => {
       if (!this.stopped) await this.refresh('Command');
     }).finally(() => { this.pending--; });
