@@ -34,6 +34,10 @@ Command bodies
 
 The guard tracks continuous on time. Default limits are 60 minutes for the fan and 120 for lights. Zero disables an individual limit. A timer or limit can expire while the link is busy. Check a new status after expiry. The save queue coalesces adjacent pending colors and enforces the minimum interval even across a restart. Never infer hue from the favorite bit. Tell the user before replacing Favorite 1.
 
+## Homebridge
+
+The platform polls /state with `X-Chroma-Client: homebridge`. The doctor reports a recent poll for 45 seconds. A busy, unreachable or invalid state makes the accessories unavailable. A HAP setter can return after 2.5 seconds while the serialized HTTP command continues. Check the next poll. Color off uses coloroff. The fan has no speed control.
+
 ## Local network
 
 The default listener is loopback. In Settings the owner can enable LAN access. The brain generates a token and restarts. Supply `Authorization: Bearer TOKEN` for remote calls. The local owner can disable access to revoke it. Keep it out of URLs, logs, prompts and public files. CORS allows any origin to read permitted responses. Cross-origin calls require a token, including from local pages. The owner endpoints require loopback and a matching origin or a local non-browser client. HTTP is unencrypted. Use only on a trusted private network.

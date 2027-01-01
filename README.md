@@ -8,4 +8,6 @@ The Mac talks to one fan over Bluetooth. The controller checks status after writ
 
 [Operator guide](docs/AGENTS.md) · [The BLE protocol](docs/PROTOCOL.md)
 
+[Homebridge setup](homebridge/README.md) adds a fan and two lights to Apple Home.
+
 Unofficial. Not affiliated with or endorsed by Broan-NuTone.

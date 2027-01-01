@@ -1,0 +1,24 @@
+{
+  "pluginAlias": "ChromaComfortBridge",
+  "pluginType": "platform",
+  "singular": true,
+  "headerDisplay": "Run ChromaComfort Bridge on this Mac first. The default settings connect automatically. Choosing a color replaces Favorite 1.",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "title": "Fan name",
+        "type": "string",
+        "default": "Bathroom Fan"
+      },
+      "pollSeconds": {
+        "title": "Check the bridge every (seconds)",
+        "type": "integer",
+        "minimum": 5,
+        "maximum": 60,
+        "default": 15
+      }
+    }
+  },
+  "footerDisplay": "Unofficial. Not affiliated with or endorsed by Broan-NuTone."
+}
