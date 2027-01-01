@@ -2,6 +2,7 @@
 
 const { setTimeout: delay } = require('node:timers/promises');
 const { version } = require('./package.json');
+const { controllerUrls, defaults } = require('./controller');
 const PLUGIN = 'homebridge-chromacomfort';
 const PLATFORM = 'ChromaComfortBridge';
 const TIMEOUT_MS = 90_000;
@@ -28,15 +29,6 @@ async function request(url, shutdown, command) {
   if (!response.ok && !result?.error) throw new Error(`HTTP ${response.status}`);
   if (result?.error != null) throw new Error('Controller rejected the request');
   return result;
-}
-
-function controllerUrl(value, path) {
-  const url = new URL(value);
-  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password
-    || url.search || url.hash || url.pathname !== path) {
-    throw new Error('Invalid controller URL');
-  }
-  return url;
 }
 
 function validateState(state) {
@@ -89,11 +81,11 @@ class ChromaComfortBridge {
   constructor(log, config = {}, api) {
     this.log = log;
     this.api = api;
-    this.name = (typeof config.name === 'string' && config.name.trim()) || 'Bathroom Fan';
-    this.stateUrl = config.stateUrl || 'http://127.0.0.1:8935/state';
-    this.cmdUrl = config.cmdUrl || 'http://127.0.0.1:8935/cmd';
-    this.pollSeconds = Number.isInteger(config.pollSeconds) && config.pollSeconds >= 5
-      && config.pollSeconds <= 60 ? config.pollSeconds : 15;
+    this.name = (typeof config.name === 'string' && config.name.trim()) || defaults.name.default;
+    this.config = config;
+    const { minimum, maximum } = defaults.pollSeconds;
+    this.pollSeconds = Number.isInteger(config.pollSeconds) && config.pollSeconds >= minimum
+      && config.pollSeconds <= maximum ? config.pollSeconds : defaults.pollSeconds.default;
     this.cached = new Map();
     this.characteristics = [];
     this.failures = 3;
@@ -167,7 +159,7 @@ class ChromaComfortBridge {
     } else if (renamed) {
       this.api.updatePlatformAccessories([accessory]);
     }
-    this.log.info(`${cached ? 'Restored' : 'Registered'} ${name} (${type.name})`);
+    this.log.info(`${cached ? 'Restored' : 'Registered'} ${name}.`);
     return service;
   }
 
@@ -223,21 +215,18 @@ class ChromaComfortBridge {
     }
   }
 
-  async refresh(source) {
+  async refresh() {
     let state;
     try {
-      const stateUrl = controllerUrl(this.stateUrl, '/state');
-      const cmdUrl = controllerUrl(this.cmdUrl, '/cmd');
-      if (stateUrl.origin !== cmdUrl.origin) {
-        throw new Error('State and command URLs must use the same controller');
-      }
+      const { stateUrl, cmdUrl } = controllerUrls(this.config);
+      this.cmdUrl = cmdUrl.href;
       state = await request(stateUrl.href, this.shutdown.signal);
       if (this.stopped) return;
       validateState(state);
     } catch {
       if (this.stopped) return;
       if (!this.lastFailure) {
-        this.log.warn('ChromaComfort Bridge unavailable. Check the controller URLs and fan status.');
+        this.log.warn('No current reading. Check the bridge address and fan status in settings.');
         this.lastFailure = true;
       }
       this.failures = 3;
@@ -259,16 +248,16 @@ class ChromaComfortBridge {
       this.saturation = saturation;
     }
     this.updateCharacteristics();
-    if (recovered) this.log.info('ChromaComfort Bridge responding again');
+    if (recovered) this.log.info('ChromaComfort Bridge is responding.');
     if (fanChanged || recovered) {
-      this.log.info(`${source} /state fan=${state.fan}`);
+      this.log.info(`Fan is ${state.fan ? 'on' : 'off'}.`);
     }
   }
 
   poll() {
     if (this.pending || this.stopped) return;
     this.pending++;
-    this.queue = this.refresh('Poll').finally(() => { this.pending--; });
+    this.queue = this.refresh().finally(() => { this.pending--; });
   }
 
   async write(makeCommand) {
@@ -290,7 +279,7 @@ class ChromaComfortBridge {
       this.updateCharacteristics();
       this.log.warn('ChromaComfort Bridge command failed. Check the controller before retrying.');
     }).then(async () => {
-      if (!this.stopped) await this.refresh('Command');
+      if (!this.stopped) await this.refresh();
     }).finally(() => { this.pending--; });
 
     try {

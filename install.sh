@@ -4,7 +4,7 @@ exec 2>/dev/null
 umask 077
 fail() { printf '%s\n' "$1"; exit 1; }
 if [[ ${1:-} == --homebridge ]]; then
-  echo 'Run npm install -g homebridge-chromacomfort and set both URLs to port 8931 for this installer.'
+  echo 'Run npm install -g homebridge-chromacomfort and set the bridge address to http://127.0.0.1:8931 for this installer.'
   echo 'Add ChromaComfort Bridge as a platform in Homebridge and restart the bridge.'
   exit 0
 fi

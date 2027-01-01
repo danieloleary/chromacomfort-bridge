@@ -18,7 +18,7 @@
     "homebridge": "^2.0.0",
     "node": "^22.20.0 || ^24 || ^26"
   },
-  "files": ["index.js", "config.schema.json", "icon.png"],
+  "files": ["index.js", "controller.js", "config.schema.json", "icon.png", "homebridge-ui"],
   "scripts": {
     "test": "node --test plugin.test.js"
   },
@@ -32,6 +32,9 @@
     "directory": "homebridge"
   },
   "license": "MIT",
+  "dependencies": {
+    "@homebridge/plugin-ui-utils": "2.3.1"
+  },
   "devDependencies": {
     "homebridge": "2.6.0"
   }

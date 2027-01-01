@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/danieloleary/chromacomfort-bridge/50a76357f0b71b1a474a5c07b6b4f304218582db/homebridge/icon.png" width="88" alt="The smiling ChromaComfort fan grille">
+
 # chromacomfort-mcp (experimental)
 
 Use Node 24. Install with `npm install -g chromacomfort-mcp` and configure your MCP client to launch the server over stdio. Start with the simulator.

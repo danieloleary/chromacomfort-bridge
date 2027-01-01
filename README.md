@@ -1,3 +1,5 @@
+<img src="assets/icon.png" width="82" alt="The smiling ChromaComfort fan grille">
+
 # ChromaComfort Bridge
 
 ![ChromaComfort Bridge. Set it once. Forget it forever.](assets/hero.webp)
@@ -42,8 +44,6 @@ This bridge requires a Mac. For other setups, see the [Linux bridge](https://git
 
 ## Setup
 
-<img src="assets/icon.png" width="82" alt="ChromaComfort Bridge app icon">
-
 **About five minutes, one click is yours.** Use a Mac running macOS 13 or later. Turn on the wall switch and Bluetooth. Close the official phone app.
 
 Paste this into Terminal on the Mac. The installer checks the ports, installs the app and starts the two login agents. It uses Node 22 or newer and downloads a checked copy of Node 24 if needed.
@@ -78,7 +78,7 @@ On the same Mac, with Homebridge 2 and Node 24, run this from a terminal that us
 npm install -g homebridge-chromacomfort
 ```
 
-Add **ChromaComfort Bridge** in Homebridge. For the v1.0.0 Mac installer set both URLs to port 8931 before restarting Homebridge. The npm plugin defaults to 8935. You get a fan, a white light and a color light. [Plugin details](homebridge/README.md)
+Add **ChromaComfort Bridge** in Homebridge. For the v1.0.0 Mac installer, enter http://127.0.0.1:8931 as the bridge address. The npm plugin defaults to http://127.0.0.1:8935. Check the fan status, save and restart Homebridge. You get a fan, a white light and a color light. [Plugin details](homebridge/README.md)
 
 ### Home Assistant
 
