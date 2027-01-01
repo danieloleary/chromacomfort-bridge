@@ -1,6 +1,10 @@
-# ChromaComfort Bridge BLE reference
+# What the fan says over Bluetooth
 
-The SPKN110RGBL uses one BLE connection at a time. The bridge scans for the service below, checks the manufacturer header `0a 00` and the normalized family name, then confirms the characteristics. The observed name is `Chroma-Comfort`. The rest of the manufacturer payload can identify a particular unit. Keep it private. A matching advertisement is a candidate, and only a valid status confirms a working link.
+We tested one SPKN110RGBL. It takes one Bluetooth Low Energy (BLE) connection at a time. If the phone app has it, the Mac has to wait.
+
+The radio looks for the service below, a manufacturer header of `0a 00` and a known family name. Ours advertised `Chroma-Comfort`. The rest of the manufacturer data can identify your unit. Keep it private.
+
+An advertisement gives you a candidate. Check the characteristics and wait for a valid status frame to confirm the link.
 
 | Role | UUID |
 | --- | --- |
@@ -10,7 +14,7 @@ The SPKN110RGBL uses one BLE connection at a time. The bridge scans for the serv
 
 ## Command frame
 
-Exactly 19 bytes. The following example requests fan on.
+A command takes exactly 19 bytes. Here’s fan on.
 
 ```text
 3a 11 05 00 40 01 00 00 00 00 1e 01 18 00 00 00 00 00 00
@@ -30,13 +34,13 @@ Exactly 19 bytes. The following example requests fan on.
 | --- | --- | --- |
 | 01 / 02 | Fan on / off | Fan bit |
 | 03 / 04 | White on / off | White bit. On uses dim 100 or requested brightness |
-| 05 / 06 | Wall color on / off | Sweep start uses 32 writes. Stop requires sweep and RGB clear |
+| 05 / 06 | Wall color on / off | The sweep request uses 32 writes. Stop requires sweep and RGB clear |
 | 0b / 0c | Activate / deactivate Favorite 1 | Favorite bit |
-| 0d | Save Favorite 1 | Favorite bit remains set. This cannot establish the hue |
+| 0d | Save Favorite 1 | The favorite bit stays set. It tells you nothing about hue |
 
 ## Status frame
 
-Require exactly 19 bytes. Reject command echoes, malformed frames and frames with a nonzero byte 6.
+Accept exactly 19 bytes. Reject command echoes, malformed frames and any frame with a nonzero byte 6.
 
 | Offset | Content |
 | --- | --- |
@@ -55,22 +59,43 @@ Require exactly 19 bytes. Reject command echoes, malformed frames and frames wit
 | `08` | Favorite |
 | `04`, `02`, `01` | Uninterpreted |
 
-Test bits independently. `88` means fan and favorite. A missing status means unknown. A known zero mask means all five flags are clear.
+Check each bit on its own. `88` means the fan and Favorite 1 are on. A zero mask means all five flags are clear. If you get no status, the state is unknown.
 
 ## A color takes three bursts
 
-1. Activate Favorite 1 with `0b`, RGB zero, dim 100. Wait for the favorite bit.
-2. Save the requested RGB with `0d`, dim 100. Keep the same connection and wait for status.
-3. Activate with `0b`, the same RGB and the requested dim. Check favorite and brightness.
+Keep the same connection for all three steps.
 
-Changing color overwrites Favorite 1. A direct save outside that context can leave the previous color in place. The bridge records RGB only after the sequence succeeds. A restart clears the reported RGB. The fan can still hold its saved color. Brightness changes use the active mode without a save. Color off tries `0c` then `06` if needed. All off tries `02`, `04`, `0c`, `06`, stopping once the mask confirms darkness and fan off.
+1. Activate Favorite 1 with `0b`, RGB zero and dim 100. Wait for the favorite bit.
+2. Save the requested RGB with `0d` and dim 100. Wait for status.
+3. Activate Favorite 1 with `0b`, the same RGB and the requested dim. Check the favorite bit and brightness.
 
-## Timing and failures
+The fan saves one color. A new one overwrites Favorite 1. If you skip the first step, the old color can come back.
 
-Subscribe before writing. A normal burst repeats the same 19 bytes 14 times at 120 ms intervals. The radio waits 25 ms for flow control when CoreBluetooth blocks writes. After each burst, require a new status and 1.5 seconds of stable mask and brightness. Identical periodic notifications do not restart that interval. The status deadline is eight seconds. A read can use the initial subscription notification.
+The bridge records the RGB after the sequence succeeds. A restart clears that reading. The fan can still hold its favorite. Changing brightness uses the active mode and skips the save.
 
-Discovery collects candidates for four seconds. A selected fan gets up to 12 seconds to advertise. Connection gets ten seconds. Service, characteristic and notification setup each get six seconds. The radio releases the connection after each transaction. The brain serializes callers, polls roughly once a minute and checks timers twice a second.
+To turn off color, try `0c`, then `06` if needed. For all off, try `02`, `04`, `0c` and `06` in order. Stop as soon as the mask shows the fan and all the lights are off.
 
-A phone or wall control can hold the link. Close the app, wait for the wall control to release it and retry. Non-color commands back off from 500 ms to five seconds within a roughly 30-second retry window. A transaction already underway can take longer. A lost reply during a save is ambiguous. The brain waits for a later status before another save and applies the cooldown again. It never substitutes another color inside the transaction.
+On our fan, the [party mode request](https://github.com/danieloleary/chromacomfort-bridge/issues/51) leaves the sweep bit off. The bridge reports a failure. The app uses scenes to cycle colors.
 
-If the Mac sleeps, Bluetooth stops. Wake it and check status. A failed or unavailable read does not establish that a timer turned anything off.
+## How long to wait
+
+Subscribe before writing. A read can use the first notification. For a normal burst, send the same frame 14 times at 120 ms intervals. If CoreBluetooth blocks writes, wait 25 ms and try again.
+
+After each burst, allow eight seconds for a new status. The mask and brightness must hold steady for 1.5 seconds. Identical notifications leave the clock running.
+
+| Step | Time allowed |
+| --- | --- |
+| Discover candidates | 4 seconds |
+| Find the selected fan | 12 seconds |
+| Connect | 10 seconds |
+| Find the service, find the characteristics, subscribe | 6 seconds each |
+
+The radio lets go after each transaction. The bridge handles one request at a time. It polls about once a minute and checks timers twice a second.
+
+## When the fan goes quiet
+
+Close the phone app and give the wall control time to finish. The bridge starts retries at 500 ms and backs off to five seconds. The v1.0.0 bridge gives ordinary commands about 30 seconds to retry. The live brain allows up to 60 seconds for switch commands. A transaction already underway can run longer.
+
+A lost reply can mean the fan already saved the color. Wait for a fresh status. The bridge applies the interval between saves again, even after a restart. It keeps the same color throughout the transaction.
+
+Bluetooth stops when the Mac sleeps. Wake it and read the fan again. If the read fails, you still need to check whether the timer turned anything off.

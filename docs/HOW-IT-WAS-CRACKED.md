@@ -4,25 +4,25 @@ The fan worked. The light worked. The app had stopped talking to either one.
 
 That’s a lousy reason to replace a bathroom fan. So we put a Mac close enough to hear it and started listening.
 
-## The first dead end
+## One zero too many
 
-Bluetooth showed us a service and two useful channels. One sent status. The other took writes. We could see the fan answering, so we tried sending a command.
+Bluetooth showed us a service with two useful channels. The fan sent status on one. We could write to the other.
 
-Nothing.
+We sent a command. Nothing.
 
-We had built a 20-byte packet. The fan wanted 19. One extra zero at the end was enough to make the whole thing useless. And even with the length right, the fan expected a burst. A normal command takes 14 copies, spaced 120 milliseconds apart.
+We’d sent 20 bytes. The fan wanted 19. We’d put an extra zero at the end.
 
-The first time the fan bit changed in the status stream, we finally had a way to tell whether a command worked.
+Even with the length right, we had to send the same command 14 times, 120 milliseconds apart. When the fan bit finally changed, we could tell from the Mac that the fan had turned on.
 
 ## The light had a memory
 
-We could turn the fan on and off. We could turn on the white light. We could even tell the fan to save a color. It kept coming back in the old color.
+We could switch the fan and the white light on and off. We could tell the light to save a color. It kept coming back in the old color.
 
-The missing step was context. Open Favorite 1. Save the RGB values. Activate the favorite again at the brightness you want. Do it all on the same connection.
+It turns out you have to open Favorite 1 first. Save the RGB values, then open Favorite 1 again at the brightness you want. Keep the same Bluetooth connection for all three steps.
 
-That works because the fan has a place to store a color. It also means your old favorite gets overwritten. The controller tells you before you do it.
+The fan has room for one favorite. Every new color replaces it. The controller warns you before the first save.
 
-The status frame reports the favorite bit and the brightness. It has no trustworthy RGB value. So when the setup screen asks “Did it turn green?” it means it.
+The fan tells us when it’s using the favorite and how bright it is. It leaves out the color. When the setup screen asks “Did it turn green?” it means it.
 
 ## The iPhone got there first
 
@@ -30,7 +30,7 @@ One minute the fan was there. The next minute it had disappeared. The iPhone app
 
 We closed it. The fan came back.
 
-The bridge now connects, subscribes, sends the burst, waits for a real status and lets go. The wall control gets a turn. A busy fan gets a retry. An uncertain save gets a pause.
+Now the Mac connects, listens for status, sends the burst, checks what the fan reports and lets go. The wall control gets a turn. If the fan is busy, the bridge can try again. If a reply goes missing during a save, the bridge waits for a fresh reading before it tries another color.
 
 The best part of reverse engineering a bathroom fan is getting to stop thinking about the bathroom fan.
 

@@ -63,10 +63,10 @@ footer{color:#716b64;font-size:12px;line-height:1.45;text-align:center;margin-to
 <ol>
 <li>Bluetooth permission<output id="permission"></output></li>
 <li>Fan found<output id="signal"></output><div id="choices"></div></li>
-<li>Close the official phone app<output>It can take over the Bluetooth connection.</output></li>
+<li>Close the official phone app<output>The app can hold the Bluetooth connection.</output></li>
 <li>Done<output id="ready"></output></li>
 </ol>
-<p>Choosing a color replaces Favorite 1, the fan’s only saved color.</p>
+<p>The fan saves one color. Picking a new one replaces Favorite 1.</p>
 <button class="primary" id="test">Test the fan</button>
 <p id="checks" role="status"></p>
 <div id="green" hidden><button id="tryGreen">Try green</button><div id="answer" hidden>Did it turn green? <button id="yes">Yes</button> <button id="no">No</button></div></div>
@@ -115,9 +115,9 @@ footer{color:#716b64;font-size:12px;line-height:1.45;text-align:center;margin-to
 <div id="limits"><label>Auto-off<input type="checkbox" id="enabled"></label>
 <label>Fan limit in minutes<input id="fanLimit" type="number" min="0" max="10080" required></label>
 <label>Light limit in minutes<input id="lightLimit" type="number" min="0" max="10080" required></label></div>
-<p>Zero disables that limit. The Mac must stay awake and within range.</p>
+<p>Set a limit to zero to turn it off. Keep the Mac awake and within range.</p>
 <label>Custom color <input id="custom" type="color"></label>
-<div id="network" hidden><button id="lan">Allow local network access</button><div id="key" hidden><p>Bearer token for trusted devices. Keep it private.</p><input id="token" type="text" readonly></div></div>
+<div id="network" hidden><button id="lan">Allow local network access</button><div id="key" hidden><p>Copy this token to a trusted device. Keep it private.</p><input id="token" type="text" readonly></div></div>
 <div id="demoActions" hidden><button id="restart">Simulate restart</button> · <button id="busy">Simulate busy fan</button></div>
 <button id="wizard">Setup and self-test</button>
 <div id="phrases"></div>
@@ -125,8 +125,8 @@ footer{color:#716b64;font-size:12px;line-height:1.45;text-align:center;margin-to
 </section>
 <section id="login" class="card setup" hidden><label>Bearer token from Settings on the Mac<input id="secret" type="password" autocomplete="off"></label><button id="connect">Connect</button></section>
 <dialog id="doctor"><h2>Doctor</h2><div id="layers"></div><p id="repair"></p><button id="close">Close</button></dialog>
-<dialog id="notice"><h2>Favorite 1</h2><p>Setting a color replaces Favorite 1, the only color your fan can save.</p><div class="action"><button id="cancelColor">Cancel</button><button class="primary" id="accept">Set color</button></div></dialog>
-<footer>Unofficial. Not affiliated with or endorsed by Broan-NuTone.</footer>
+<dialog id="notice"><h2>Favorite 1</h2><p>This will replace Favorite 1. Your fan saves one color.</p><div class="action"><button id="cancelColor">Cancel</button><button class="primary" id="accept">Set color</button></div></dialog>
+<footer>Unofficial project. Broan-NuTone has no affiliation with it and hasn’t endorsed it.</footer>
 </main>
 <script>
 // DEMO START
