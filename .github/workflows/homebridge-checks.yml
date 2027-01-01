@@ -1,0 +1,19 @@
+name: Homebridge Checks
+
+on:
+  pull_request:
+    paths:
+      - homebridge/**
+      - .github/workflows/homebridge-checks.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: homebridge/plugins/.github/workflows/check-plugin.yml@latest
+    with:
+      directory: homebridge
+      install_cmd: npm install --omit=dev --ignore-scripts
+      build_cmd: node --check index.js

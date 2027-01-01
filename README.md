@@ -1,3 +1,5 @@
+<img src="assets/icon.png" width="82" alt="The smiling ChromaComfort fan grille">
+
 # ChromaComfort Bridge
 
 ![ChromaComfort Bridge. Set it once. Forget it forever.](assets/hero.webp)
@@ -44,8 +46,6 @@ This bridge requires a Mac. For other setups, see the [Linux bridge](https://git
 
 ## Setup
 
-<img src="assets/icon.png" width="82" alt="ChromaComfort Bridge app icon">
-
 **About five minutes, one click is yours.** Use a Mac running macOS 13 or later. Turn on the wall switch and Bluetooth. Close the official phone app.
 
 Paste this into Terminal on the Mac. The installer checks the ports, installs the app and starts the two login agents. It uses Node 22 or newer and downloads a checked copy of Node 24 if needed.
@@ -77,10 +77,10 @@ The browser opens at [the local controller](http://127.0.0.1:8931/). Click **All
 On the same Mac, with Homebridge 2 and Node 24, run this from a terminal that uses Homebridge’s npm prefix.
 
 ```sh
-dir=$(mktemp -d) && curl -fsSL https://github.com/danieloleary/chromacomfort-bridge/releases/download/v1.0.0/ChromaComfort-Bridge.tar.gz | tar -xz -C "$dir" && npm install -g "$dir/homebridge"
+npm install -g homebridge-chromacomfort
 ```
 
-Add **ChromaComfort Bridge** in Homebridge and restart it. You get a fan, a white light and a color light. The defaults use the local bridge. [Plugin details](homebridge/README.md)
+Add **ChromaComfort Bridge** in Homebridge. For the v1.0.0 Mac installer, enter http://127.0.0.1:8931 as the bridge address. The npm plugin defaults to http://127.0.0.1:8935. Check the fan status, save and restart Homebridge. You get a fan, a white light and a color light. [Plugin details](homebridge/README.md)
 
 ### Home Assistant
 
@@ -88,14 +88,14 @@ Use the [REST setup](docs/HOME-ASSISTANT.md) for fan and light switches, a color
 
 ### MCP (experimental)
 
-From the extracted release folder, install the server and try it with a simulated fan.
+Install the server and try it with a simulated fan.
 
 ```sh
-npm ci --prefix mcp
-node mcp/server.js --demo
+npm install -g chromacomfort-mcp
+chromacomfort-mcp --demo
 ```
 
-Point your agent at the absolute path to `mcp/server.js` over stdio. Drop `--demo` to use the Mac’s fan. Try `chroma_run_fan_for` with `{"minutes":20}`. The timer stops the fan and both lights.
+Point your agent at `chromacomfort-mcp` over stdio. Drop `--demo` to use the Mac’s fan. Try `chroma_run_fan_for` with `{"minutes":20}`. The timer stops the fan and both lights.
 
 [Client setup](mcp/README.md) · [Live MCP session](docs/MCP-TEST.md) · [Agent and HTTP reference](docs/AGENTS.md)
 

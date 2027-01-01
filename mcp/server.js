@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 'use strict'
 
 const {McpServer} = require('@modelcontextprotocol/sdk/server/mcp.js')
@@ -5,9 +6,9 @@ const {StdioServerTransport} = require('@modelcontextprotocol/sdk/server/stdio.j
 const {z} = require('zod')
 
 const server = new McpServer({name: 'chromacomfort-mcp', version: '1.0.0'})
-const demo = process.argv.includes('--demo') ? require('../gui/demo')() : null
+const demo = process.argv.includes('--demo') ? require('./demo')() : null
 const api = (process.env.CHROMA_API || 'http://127.0.0.1:8931').replace(/\/+$/, '')
-const palette = require('../daemon/palette.json')
+const palette = require('./palette.json')
 const examples = {
   get_state: ['is the fan on', 'how long has the fan been on'],
   fan: ['turn on the bathroom fan', 'fan off'],
