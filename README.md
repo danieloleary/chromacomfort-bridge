@@ -10,4 +10,6 @@ The Mac talks to one fan over Bluetooth. The controller checks status after writ
 
 [Homebridge setup](homebridge/README.md) adds a fan and two lights to Apple Home.
 
+[Experimental MCP server](mcp/README.md) controls the fan over stdio. Use `--demo` for a simulated fan.
+
 Unofficial. Not affiliated with or endorsed by Broan-NuTone.
