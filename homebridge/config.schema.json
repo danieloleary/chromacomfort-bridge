@@ -14,12 +14,14 @@
       "stateUrl": {
         "title": "State URL",
         "type": "string",
-        "default": "http://127.0.0.1:8935/state"
+        "default": "http://127.0.0.1:8935/state",
+        "pattern": "^https?://[^/?#@]+/state$"
       },
       "cmdUrl": {
         "title": "Command URL",
         "type": "string",
-        "default": "http://127.0.0.1:8935/cmd"
+        "default": "http://127.0.0.1:8935/cmd",
+        "pattern": "^https?://[^/?#@]+/cmd$"
       },
       "pollSeconds": {
         "title": "Check the bridge every (seconds)",

@@ -20,6 +20,8 @@ Add **ChromaComfort Bridge** in Homebridge. Check the controller's address with 
 
 The plugin adds a fan, a white light and a color light. The fan has on and off controls. Choosing a color replaces Favorite 1. After a restart, select a hue before turning on the color light. Turning off color leaves the fan and timer alone. The bridge reports unavailable when it loses the fan. Apple Home can return before a slow Bluetooth transaction finishes. Check the tile again after the next poll.
 
-Requires Homebridge 2 and Node 22.20+, 24 or 26. The public controller installer requires macOS. Keep the controller on a trusted network. The plugin expects both URLs to share an origin and accepts no bearer token. Use loopback for the v1.0.0 controller.
+Requires Homebridge 2 and Node 22.20+, 24 or 26. The public controller installer requires macOS. The plugin expects both URLs to share an origin and accepts no bearer token. Use loopback for the v1.0.0 controller. On a LAN with an unauthenticated controller, anyone on that network can operate the fan. Keep it on a trusted network. HTTP sends data in plain text.
+
+The plugin reports a communication error for readings over two minutes old. An unconfirmed write returns an error after 2.5 seconds while the controller finishes the request. Check the next poll before retrying. If the controller has forgotten the last color, choose a hue before switching on the color light.
 
 Unofficial. Not affiliated with or endorsed by Broan-NuTone.
