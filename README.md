@@ -1,5 +1,7 @@
 # ChromaComfort Bridge
 
+[![certified-by-homebridge](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/homebridge/plugins/latest/assets/badges/homebridge-chromacomfort.json&style=flat&logo=homebridge&logoColor=white&label=)](https://github.com/homebridge/plugins/wiki/Certified-by-Homebridge)
+
 We wanted the bathroom fan to run for half an hour after a shower. We already knew how to make it run all night. We’d done that.
 
 The fan worked. The light worked. The app had stopped talking to both. So we put a Mac within Bluetooth range and listened. It took us a while to find the extra zero in our first command.
