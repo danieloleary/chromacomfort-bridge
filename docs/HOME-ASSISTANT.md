@@ -2,17 +2,19 @@
 
 Use Home Assistant’s RESTful switches and RESTful Command. A native integration is on the roadmap.
 
+**Auto-off** applies to Home Assistant switches. The one-shot timer in the controller shuts off the fan and lights together. Even without a timer, the standing max-run guard stops each load at its own limit. In **Settings**, enable **Auto-off** and set the fan and light limits in minutes. Our house uses 30 and 120 respectively.
+
 ## Connect the Mac
 
-1. Complete setup on the Mac. Open **Settings** in the controller at `http://127.0.0.1:8931/`.
+1. Complete setup on the Mac. Open **Settings** in the controller. The house brain uses `http://127.0.0.1:8935/`.
 2. Select **Allow local network access**. After the bridge restarts, open **Settings** again and copy the bearer token.
-3. Use the Mac’s local address or a local hostname that Home Assistant can resolve. Keep the bridge on a trusted network. Port 8931 uses plain HTTP.
+3. Use the Mac’s local address or a local hostname that Home Assistant can resolve. Keep the bridge on a trusted network. The bridge uses plain HTTP.
 
-Add these entries to `secrets.yaml`. Replace the example address and token. Keep the word `Bearer` and the space.
+Add these entries to `secrets.yaml`. Replace the example address and token. Use the port the installer opens if it differs from the house example. Keep the word `Bearer` and the space.
 
 ```yaml
-chroma_state: "http://192.0.2.10:8931/state"
-chroma_cmd: "http://192.0.2.10:8931/cmd"
+chroma_state: "http://192.0.2.10:8935/state"
+chroma_cmd: "http://192.0.2.10:8935/cmd"
 chroma_auth: "Bearer YOUR_TOKEN"
 ```
 

@@ -14,7 +14,7 @@ const examples = {
   white_light: ['bathroom light on', 'turn off the light in the bathroom'],
   set_color: ['make the bathroom green', 'night light'],
   set_brightness: ['dim the light to 25 percent', 'make the light brighter at 100 percent'],
-  run_fan_for: ['clear the air', 'fan for an hour'],
+  run_fan_for: ['clear the air', 'fan for 30', 'fan for an hour', 'I pooped', 'Grandpa pooped', 'someone pooped in the guest bath'],
   run_color_for: ['set the bathroom light to blue for 20 minutes', 'run sea foam for five minutes'],
   timer: ['turn everything off in 20 minutes', 'cancel the off timer'],
   all_off: ['reset the bath', 'all off'],
@@ -91,7 +91,7 @@ async function timed(call, command, minutes) {
   await call('/cmd', command)
   return call('/cmd', {type: 'timer', minutes, target: 'all'})
 }
-tool('run_fan_for', 'Run the bathroom fan for a set number of minutes. Use 30 minutes when asked to clear the air. The shared timer turns off the fan and all lights at expiry. Auto-off limits can stop a load sooner.', {minutes},
+tool('run_fan_for', 'Run the bathroom fan for a set number of minutes. Use 30 minutes for “clear the air” or when someone says they pooped. The shared timer turns off the fan and all lights at expiry. Auto-off limits can stop a load sooner.', {minutes},
   (args, call) => timed(call, {type: 'fan', on: true}, args.minutes))
 tool('run_color_for', 'Overwrite Favorite 1 with a color for a number of minutes, then turn off all lights and the fan. Choose an RGB triplet or one of ' + names + '.', {...color, minutes},
   (args, call) => timed(call, colorCommand(args), args.minutes))

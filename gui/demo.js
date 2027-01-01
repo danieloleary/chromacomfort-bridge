@@ -1,7 +1,7 @@
 'use strict'
 
 // This function is embedded in the standalone HTML and used by the stdio server.
-function simulatedFan() {
+function simulatedFan(phraseBook) {
   let fan = false, white = false, favorite = false, sweep = false, brightness = 0
   let color = null, slot = null, saved = 0, deadline = 0, fanSince = 0, lightSince = 0
   let notice = true, selfTest = null, busyUntil = 0, updated = Date.now()
@@ -38,6 +38,13 @@ function simulatedFan() {
     }
   }
   async function call(path, body = {}) {
+    if (path === '/phrase') {
+      const row = phraseBook.resolve(body.text)
+      if (row.error) throw Error(row.error + ' ' + row.suggestions.join(', '))
+      for (const command of row.commands) await call('/cmd', command)
+      const result = state()
+      return {action: phraseBook.answer(row, result), state: result}
+    }
     if (path === '/state') return state()
     if (path === '/discover') return [{name: 'Chroma-Comfort', id: 'demo', rssi: -52, compatible: true, selected: true}]
     if (path === '/busy') { busyUntil = Date.now() + 3000; return state() }
@@ -71,7 +78,8 @@ function simulatedFan() {
       if (!lit() || (!white && !color)) throw Error('Choose a light first.')
       brightness = body.value
     } else if (body.type === 'sweep') {
-      sweep = body.on
+      if (body.on) throw Error('Party mode is not yet working. The light did not confirm the change.')
+      sweep = false
       favorite = white = false
       brightness = 100
     } else if (body.type === 'coloroff') favorite = sweep = false
