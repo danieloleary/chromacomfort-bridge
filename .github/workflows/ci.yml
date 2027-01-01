@@ -1,0 +1,27 @@
+name: Bridge
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build the radio
+        run: daemon/build.sh
+      - name: Check the controller and clients
+        run: |
+          bash -n install.sh
+          for script in daemon/*.js gui/*.js homebridge/*.js mcp/*.js; do node --check "$script"; done
+          node daemon/check.js
+      - name: Exercise MCP over stdio
+        run: |
+          npm ci --prefix mcp --ignore-scripts --no-audit --no-fund
+          node mcp/smoke.js

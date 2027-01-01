@@ -38,6 +38,25 @@ The guard tracks continuous on time. Default limits are 60 minutes for the fan a
 
 The platform polls /state with `X-Chroma-Client: homebridge`. The doctor reports a recent poll for 45 seconds. A busy, unreachable or invalid state makes the accessories unavailable. A HAP setter can return after 2.5 seconds while the serialized HTTP command continues. Check the next poll. Color off uses coloroff. The fan has no speed control.
 
+## Experimental MCP
+
+Run `node mcp/server.js` over stdio. Use `--demo` for an isolated simulated fan. Every successful call returns structuredContent and equivalent JSON text. The colorSource field identifies RGB as last-commanded. A tool error has isError true. Read status before retrying. The live session is in [MCP-TEST.md](MCP-TEST.md).
+
+| Tool | Example arguments | Effect |
+| --- | --- | --- |
+| chroma_get_state | `{}` | Fresh read |
+| chroma_fan | `{"on":true}` | Fan switch |
+| chroma_white_light | `{"on":false}` | White switch |
+| chroma_set_color | `{"color":"sea foam","brightness":80}` | Save Favorite 1 |
+| chroma_set_brightness | `{"value":25}` | Dim the active light |
+| chroma_run_fan_for | `{"minutes":20}` | Fan on, then shared timer |
+| chroma_run_color_for | `{"rgb":[0,255,0],"minutes":5}` | Save color, then shared timer |
+| chroma_timer | `{"target":"all","minutes":0}` | Cancel the timer |
+| chroma_all_off | `{}` | All off, clear timer |
+| chroma_set_max_run | `{"fan_minutes":60,"light_minutes":120,"enabled":true}` | Update limits |
+
+Use either a name from [the palette](../daemon/palette.json) or an RGB triplet. Default brightness is 100. Timed runs accept 1–10080 whole minutes. The timer and limits also accept zero. Timed calls perform two requests. If the timer fails, check the active load immediately.
+
 ## Local network
 
 The default listener is loopback. In Settings the owner can enable LAN access. The brain generates a token and restarts. Supply `Authorization: Bearer TOKEN` for remote calls. The local owner can disable access to revoke it. Keep it out of URLs, logs, prompts and public files. CORS allows any origin to read permitted responses. Cross-origin calls require a token, including from local pages. The owner endpoints require loopback and a matching origin or a local non-browser client. HTTP is unencrypted. Use only on a trusted private network.
