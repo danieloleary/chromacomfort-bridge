@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>ChromaComfort Bridge</title>
+<style>
+*{box-sizing:border-box}
+:root{color:#162949;background:#f9f1e3;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--ink:#162949;--paper:#fffaf2}
+body{margin:0;background:radial-gradient(ellipse at top,#fffaf0,transparent 75%)}
+main{margin:auto;max-width:448px;padding:18px 20px 24px}
+h1,h2,p{margin:0} h1{font-size:clamp(20px,5.5vw,25px);letter-spacing:-.8px}h2{font-size:21px}
+header{text-align:center}header img{width:56px;border-radius:18px;box-shadow:0 5px 12px #17244022;margin-bottom:7px}
+#mode{font-size:13px;color:#5b6273;margin-top:5px}
+#status{font-size:14px;min-height:20px;margin:6px 0 13px;text-align:center;color:#435168}
+button,input,summary{font:inherit;color:inherit;cursor:pointer}
+button,summary{border:none;background:transparent;font-weight:600;font-size:14px;min-height:42px}
+button:disabled{opacity:.5;cursor:wait}button:focus-visible,summary:focus-visible{outline:3px solid #5268bf;outline-offset:3px}
+.card,.toggle,.timer button,dialog{background:var(--paper);box-shadow:0 4px 15px #6d512614,0 1px 2px #624a2414;border-radius:22px}
+.stage{position:relative;display:grid;place-items:center;background:radial-gradient(#fffaf0,#faf3e6);padding:21px 0 23px;border-radius:30px}
+.ring{--glow:#c4f5d9;position:relative;width:min(54vw,210px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;isolation:isolate}
+.ring:before,.ring:after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--ring,conic-gradient(#ff8198,#ffd563,#a1ecad,#84d8ec,#9c8ffe,#ed91e7,#ff8198));z-index:-1}
+.ring:before{filter:blur(10px);opacity:.78;mask:radial-gradient(closest-side,transparent 76%,#000 94%)}
+.ring:after{mask:radial-gradient(closest-side,transparent 89%,#000 91%,#000 98%,transparent);filter:brightness(1.04)}
+.grille{width:70%;filter:drop-shadow(0 7px 7px #58463038)}
+#level{position:absolute;bottom:8px;font-size:12px;color:#5d5b59}
+.row,.timer,.swatches,.action{display:flex;gap:12px;align-items:center}
+.row{margin-top:13px}.toggle{flex:1;display:flex;align-items:center;flex-direction:column;gap:6px;padding:12px 4px}
+.toggle svg{width:36px;height:36px;padding:6px;border-radius:50%;background:#e1e8d6;stroke:var(--ink);fill:none;stroke-width:1.8}
+#white svg{background:#ffe3a3}.toggle[aria-pressed=true]{background:#fffdf8}
+.switch{background:#dfd9ce;border-radius:20px;width:42px;height:23px;padding:3px;transition:background .2s}
+.switch:before{content:"";display:block;border-radius:50%;width:17px;height:17px;background:white;box-shadow:0 1px 3px #0003;transition:transform .2s}
+[aria-pressed=true] .switch{background:#344d73}[aria-pressed=true] .switch:before{transform:translateX(19px)}
+.swatches{justify-content:space-between;margin:18px 3px 12px;gap:5px}
+.swatches button{width:min(10vw,43px);aspect-ratio:1;min-height:0;border-radius:50%;background:var(--color);border:3px solid #ffffff80;box-shadow:0 2px 4px #80623b20}
+.swatches [aria-pressed=true]{outline:1.8px solid var(--ink);outline-offset:3px}
+.label{display:flex;justify-content:space-between;font-size:14px;font-weight:500;margin:12px 0 6px}
+output{color:#596276;font-size:13px}
+#brightness{width:100%;accent-color:var(--ink);margin:0;height:28px}
+.timer button{flex:1;border-radius:15px;font-weight:500}.timer [aria-pressed=true],.primary{background:var(--ink);color:white}
+.action{justify-content:space-between;gap:6px;margin-top:10px}
+.action button{padding:0 9px}#off{color:#934135}
+details{margin-top:8px;border-top:1px solid #dfd8ca}summary{padding:12px 0}
+details p,.setup p,dialog p{font-size:14px;line-height:1.5;margin:8px 0}
+#limits label,#doctor div{display:flex;align-items:center;justify-content:space-between;margin:9px 0;font-size:14px}
+input[type=number]{width:80px;padding:6px;border-radius:8px;border:1px solid #ccc4b6}
+input[type=password],input[type=text]{width:100%;padding:10px;border-radius:10px;border:1px solid #ccc4b6;background:white}
+#phrases button{padding:4px 11px;margin:3px;border-radius:12px;background:var(--paper)}
+.setup,dialog{padding:22px;line-height:1.4}.setup ol{padding-left:20px;margin:20px 0}.setup li{margin:14px 0}
+.setup output{display:block;margin-top:4px}.primary{border-radius:15px;padding:10px 16px}
+#choices button{display:block;background:#ede6d9;border-radius:12px;margin-top:6px;padding:6px 12px}
+.ok{color:#16674b}.bad{color:#9b3427}dialog{max-width:min(92vw,380px);border:0;color:inherit}dialog::backdrop{background:#10224377}
+footer{color:#716b64;font-size:12px;line-height:1.45;text-align:center;margin-top:16px}
+[hidden]{display:none!important}
+@media(max-width:360px){main{padding:12px}.action button{padding:0 4px}.row{gap:8px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<main>
+<header><img src="data:image/webp;base64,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" alt=""><h1>ChromaComfort Bridge</h1><p id="mode"></p></header>
+<p id="status" role="status">Checking the bridge…</p>
+<section id="setup" class="card setup" hidden>
+<h2>Set up your fan</h2>
+<ol>
+<li>Bluetooth permission<output id="permission"></output></li>
+<li>Fan found<output id="signal"></output><div id="choices"></div></li>
+<li>Close the official phone app<output>It can take over the Bluetooth connection.</output></li>
+<li>Done<output id="ready"></output></li>
+</ol>
+<p>Choosing a color replaces Favorite 1, the fan’s only saved color.</p>
+<button class="primary" id="test">Test the fan</button>
+<p id="checks" role="status"></p>
+<div id="green" hidden><button id="tryGreen">Try green</button><div id="answer" hidden>Did it turn green? <button id="yes">Yes</button> <button id="no">No</button></div></div>
+<button id="done">Open controls</button>
+</section>
+<section id="controls" hidden>
+<div class="stage card">
+<div class="ring">
+<svg class="grille" viewBox="0 0 160 160" aria-label="Smiling fan grille" role="img">
+<defs>
+<radialGradient id="shade"><stop stop-color="#b4a590"/><stop offset="1" stop-color="#706d6a"/></radialGradient>
+<linearGradient id="rim" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#e1d9cf"/></linearGradient>
+<path id="blade" d="M80 80Q38 56 49 30Q58 13 93 21Q102 23 97 36Q84 54 80 80" fill="url(#rim)"/>
+<path id="spoke" d="M80 10V150" stroke="#fffdf9" stroke-width="3"/>
+</defs>
+<circle cx="80" cy="80" r="79" fill="url(#rim)"/><circle cx="80" cy="80" r="68" fill="url(#shade)"/>
+<use href="#blade"/><use href="#blade" transform="rotate(120 80 80)"/><use href="#blade" transform="rotate(240 80 80)"/>
+<g fill="none" stroke="#fffdf9" stroke-width="2">
+<circle cx="80" cy="80" r="34"/><circle cx="80" cy="80" r="40"/><circle cx="80" cy="80" r="46"/><circle cx="80" cy="80" r="52"/><circle cx="80" cy="80" r="58"/><circle cx="80" cy="80" r="64"/>
+<use href="#spoke" transform="rotate(0 80 80)"/><use href="#spoke" transform="rotate(30 80 80)"/><use href="#spoke" transform="rotate(60 80 80)"/><use href="#spoke" transform="rotate(90 80 80)"/><use href="#spoke" transform="rotate(120 80 80)"/><use href="#spoke" transform="rotate(150 80 80)"/>
+</g>
+<circle cx="80" cy="80" r="27" fill="url(#rim)" stroke="#fff" stroke-width="2"/>
+<path d="M65 77q4-10 8 0M87 77q4-10 8 0M73 86q7 9 14 0" fill="none" stroke="#233957" stroke-width="2.6" stroke-linecap="round"/>
+<g fill="#f7b6a7" opacity=".8"><ellipse cx="64" cy="85" rx="4" ry="2.5"/><ellipse cx="96" cy="85" rx="4" ry="2.5"/></g>
+</svg>
+</div><output id="level"></output></div>
+<div class="row">
+<button class="toggle" id="fan"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 12Q4 6 10 5T12 12Q19 5 19 12T12 12Q15 21 9 18T12 12"/></svg>Fan<span class="switch"></span></button>
+<button class="toggle" id="white"><svg viewBox="0 0 24 24"><path d="M9 17C9 14 5 14 5 9a7 7 0 0 1 14 0c0 5-4 5-4 8ZM9 20h6M10 23h4"/></svg>White light<span class="switch"></span></button>
+</div>
+<div class="swatches" aria-label="Colors" role="group">
+<button style="--color:#FF777E" data-color="FF777E" aria-label="Grapefruit" title="Grapefruit"></button>
+<button style="--color:#FFAD67" data-color="FFAD67" aria-label="Cantaloupe" title="Cantaloupe"></button>
+<button style="--color:#FFD763" data-color="FFD763" aria-label="Sunflower" title="Sunflower"></button>
+<button style="--color:#95DFC0" data-color="95DFC0" aria-label="Mint" title="Mint"></button>
+<button style="--color:#8AC8EA" data-color="8AC8EA" aria-label="Sea foam" title="Sea foam"></button>
+<button style="--color:#BBABE8" data-color="BBABE8" aria-label="Lavender" title="Lavender"></button>
+<button style="--color:#E89ACF" data-color="E89ACF" aria-label="Pink" title="Pink"></button>
+</div>
+<label class="label" for="brightness">Brightness <output id="percent"></output></label>
+<input id="brightness" type="range" min="1" max="100" value="100">
+<div class="label">Off timer <output id="remaining"></output></div>
+<div class="timer"><button data-minutes="20">20 min</button><button data-minutes="40">40 min</button><button data-minutes="60">60 min</button></div>
+<div class="action"><button id="off">All off</button><button id="cancel" hidden>Cancel timer</button><button id="diagnose">Doctor</button><button id="settings">Settings</button></div>
+<details id="options" hidden><summary>Settings</summary>
+<div id="limits"><label>Auto-off<input type="checkbox" id="enabled"></label>
+<label>Fan limit in minutes<input id="fanLimit" type="number" min="0" max="10080" required></label>
+<label>Light limit in minutes<input id="lightLimit" type="number" min="0" max="10080" required></label></div>
+<p>Zero disables that limit. The Mac must stay awake and within range.</p>
+<label>Custom color <input id="custom" type="color"></label>
+<div id="network" hidden><button id="lan">Allow local network access</button><div id="key" hidden><p>Bearer token for trusted devices. Keep it private.</p><input id="token" type="text" readonly></div></div>
+<div id="demoActions" hidden><button id="restart">Simulate restart</button> · <button id="busy">Simulate busy fan</button></div>
+<button id="wizard">Setup and self-test</button>
+<div id="phrases"></div>
+</details>
+</section>
+<section id="login" class="card setup" hidden><label>Bearer token from Settings on the Mac<input id="secret" type="password" autocomplete="off"></label><button id="connect">Connect</button></section>
+<dialog id="doctor"><h2>Doctor</h2><div id="layers"></div><p id="repair"></p><button id="close">Close</button></dialog>
+<dialog id="notice"><h2>Favorite 1</h2><p>Setting a color replaces Favorite 1, the only color your fan can save.</p><div class="action"><button id="cancelColor">Cancel</button><button class="primary" id="accept">Set color</button></div></dialog>
+<footer>Unofficial. Not affiliated with or endorsed by Broan-NuTone.</footer>
+</main>
+<script>
+// DEMO START
+'use strict'
+
+// This function is embedded in the standalone HTML and used by the stdio server.
+function simulatedFan() {
+  let fan = false, white = false, favorite = false, sweep = false, brightness = 0
+  let color = null, slot = null, saved = 0, deadline = 0, fanSince = 0, lightSince = 0
+  let notice = true, selfTest = null, busyUntil = 0, updated = Date.now()
+  const limits = {maxRunFanMinutes: 60, maxRunLightMinutes: 120, maxRunEnabled: true, colorSaveMinIntervalSeconds: 5}
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+  const iso = value => new Date(value).toISOString()
+  const lit = () => white || favorite || sweep
+
+  function state() {
+    const now = Date.now()
+    const elapsed = time => time ? Math.round((now - time) / 600) / 100 : 0
+    if (deadline && deadline <= now) {
+      fan = white = favorite = sweep = false
+      deadline = 0
+    }
+    if (limits.maxRunEnabled) {
+      if (limits.maxRunFanMinutes && elapsed(fanSince) >= limits.maxRunFanMinutes) fan = false
+      if (limits.maxRunLightMinutes && elapsed(lightSince) >= limits.maxRunLightMinutes)
+        white = favorite = sweep = false
+    }
+    fanSince = fan ? fanSince || now : 0
+    lightSince = lit() ? lightSince || now : 0
+    const busy = busyUntil > now
+    return {
+      demo: true, fan: busy ? null : fan, white: busy ? null : white, favorite: busy ? null : favorite,
+      rgb_on: busy ? null : sweep, sweep: busy ? null : sweep, brightness: busy ? null : lit() ? brightness : 0,
+      last_color_rgb: busy ? null : color, colorSource: 'Last commanded only. The fan does not report RGB.',
+      updated_at: busy ? null : iso(updated), timer_until: deadline ? iso(deadline) : null,
+      connected: false, reached: !busy, busy, unreachable: false, problem: busy ? 'Fan busy. Waiting for the wall control.' : null,
+      bluetooth: {state: 'allowedAlways', powered: true}, signal: -52, homebridge: false,
+      favoriteNotice: notice, selfTest,
+      maxrun: {fan_limit_min: limits.maxRunFanMinutes, light_limit_min: limits.maxRunLightMinutes,
+        fan_on_min: elapsed(fanSince), light_on_min: elapsed(lightSince), enabled: limits.maxRunEnabled}
+    }
+  }
+  async function call(path, body = {}) {
+    if (path === '/state') return state()
+    if (path === '/discover') return [{name: 'Chroma-Comfort', id: 'demo', rssi: -52, compatible: true, selected: true}]
+    if (path === '/busy') { busyUntil = Date.now() + 3000; return state() }
+    if (path === '/restart') { color = null; return state() }
+    if (path === '/notice') { notice = false; return state() }
+    if (path === '/answer') { selfTest = body.green; return state() }
+    if (path === '/settings') {
+      for (const [k, v] of Object.entries(body)) if (v !== undefined) limits[k] = v
+      return state()
+    }
+    if (path === '/test') {
+      if (fan) throw Error('Turn off the fan before testing.')
+      await wait(800)
+      return {...state(), checks: {link: true, status: true, write: true}}
+    }
+    if (path !== '/cmd') throw Error('This action requires the Mac bridge.')
+    await wait(Math.max(350, busyUntil - Date.now()))
+    if (body.type === 'color') {
+      await wait(Math.max(0, saved + limits.colorSaveMinIntervalSeconds * 1000 - Date.now()))
+      slot = body.rgb.slice()
+      saved = Date.now()
+      color = slot.slice()
+      brightness = body.brightness
+      favorite = true
+      white = sweep = false
+    } else if (body.type === 'fan') fan = body.on
+    else if (body.type === 'backwhite' || body.type === 'white') {
+      white = body.type === 'backwhite' || body.on
+      if (white) { favorite = sweep = false; brightness = 100 }
+    } else if (body.type === 'brightness') {
+      if (!lit() || (!white && !color)) throw Error('Choose a light first.')
+      brightness = body.value
+    } else if (body.type === 'sweep') {
+      sweep = body.on
+      favorite = white = false
+      brightness = 100
+    } else if (body.type === 'coloroff') favorite = sweep = false
+    else if (body.type === 'alloff') { fan = white = favorite = sweep = false; deadline = 0 }
+    else if (body.type === 'timer') deadline = body.minutes ? Date.now() + body.minutes * 60000 : 0
+    else if (body.type !== 'read') throw Error('Choose a supported command.')
+    updated = Date.now()
+    return state()
+  }
+  return call
+}
+
+if (typeof module !== 'undefined') module.exports = simulatedFan
+// DEMO END
+</script>
+<script>
+'use strict'
+const el = id => document.getElementById(id)
+const params = new URLSearchParams(location.search)
+const base = (window.CHROMA_API || location.origin).replace(/\/$/, '')
+const isDemo = params.get('demo') === '1' || location.protocol === 'file:' || (!window.CHROMA_API && !location.port)
+const demo = isDemo ? simulatedFan() : null
+const owner = !demo && base === location.origin && ['127.0.0.1','localhost'].includes(location.hostname)
+let token = window.CHROMA_TOKEN || ''
+let state = {}, busy = '', problem = '', editing = false, setup = params.has('setup'), scanned = false
+let chosen = 0, pendingColor, fallback = false, pollVersion = 0, lastScan = 0, permissionRequested = false
+let firstReading = true
+const swatches = [...document.querySelectorAll('[data-color]')]
+const timers = [...document.querySelectorAll('[data-minutes]')]
+const lightOn = () => state.white || state.favorite || state.rgb_on || state.sweep
+const storage = 'bridge-favorite-notice'
+const known = () => Boolean(state.updated_at && state.reached && !state.problem)
+function show(id, visible) { el(id).hidden = !visible }
+async function call(path, body) {
+  if (demo) return demo(path, body)
+  const headers = token ? {Authorization:'Bearer ' + token} : {}
+  if (body) headers['Content-Type'] = 'application/json'
+  const response = await fetch(base + path, {
+    method: body ? 'POST' : 'GET', headers, body: JSON.stringify(body), redirect:'error',
+    cache:'no-store', signal:AbortSignal.timeout(body ? 90000 : path === '/discover' ? 15000 : 4500)
+  })
+  if (response.status === 401) { show('login', true); throw Error('Enter the token from the Mac.') }
+  const result = await response.json()
+  if (!response.ok) { if (result.state) state = result.state; throw Error(result.error || 'Check the bridge and retry.') }
+  show('login', false)
+  return result
+}
+function permission() {
+  const bt = state.bluetooth
+  if (bt?.state === 'denied') return 'On the Mac, open System Settings → Privacy & Security → Bluetooth. Turn on ChromaComfort Bridge. If macOS asks, click Quit & Reopen. Then reload this page.'
+  if (bt?.state === 'restricted') return 'Ask the Mac administrator to allow Bluetooth access.'
+  if (bt?.state === 'notDetermined') return 'Waiting for you. Click Allow in the macOS Bluetooth prompt.'
+  if (bt?.state !== 'allowedAlways') return 'Waiting for the radio. Check that the bridge is running.'
+  return bt.powered ? 'Allowed. Bluetooth is on.' : 'Turn on Bluetooth in System Settings.'
+}
+function render() {
+  const active = known()
+  const rgb = state.last_color_rgb?.map(n => n.toString(16).padStart(2,'0')).join('').toUpperCase()
+  const color = active && !state.sweep && (state.rgb_on || state.favorite) && rgb
+  const matched = swatches.find(b => b.dataset.color === color)
+  el('mode').textContent = demo ? 'Demo · Simulated fan' : 'Live · Bluetooth fan'
+  el('status').textContent = busy || problem || state.problem || (active ?
+    (state.fan ? 'Fan on' : 'Fan off') + ' · ' + (state.white ? 'White light' : state.sweep ? 'Color sweep' :
+      color ? (matched?.title || 'Custom color') + ' · Last set' : lightOn() ? 'Color unknown' : 'Lights off') : 'Waiting for the fan')
+  show('setup', setup)
+  show('controls', !setup && el('login').hidden)
+  el('permission').textContent = permission()
+  el('permission').className = state.bluetooth?.powered ? 'ok' : ''
+  el('ready').textContent = active ? 'Connected. Your fan sent its status.' : state.problem || 'Waiting for a reading.'
+  el('ready').className = active ? 'ok' : ''
+  if (state.selfTest !== null && state.selfTest !== undefined && !el('checks').textContent)
+    el('checks').textContent = state.selfTest ? 'You saw green.' : 'You did not see green.'
+  el('test').disabled = !active || !!busy || (!owner && !demo)
+  el('done').disabled = !active || !!busy
+  el('level').textContent = lightOn() && active ? state.brightness + '%' : ''
+  const ring = document.querySelector('.ring')
+  ring.style.setProperty('--ring', state.white ? '#ffe19a' : color ? '#' + color : '')
+  for (const b of swatches) b.setAttribute('aria-pressed', b === matched)
+  for (const id of ['fan','white']) el(id).setAttribute('aria-pressed', active && !!state[id])
+  if (!editing) el('brightness').value = lightOn() && state.brightness ? state.brightness : 100
+  el('percent').textContent = el('brightness').value + '%'
+  for (const control of document.querySelectorAll('#controls button,#controls input')) control.disabled = !!busy
+  el('brightness').disabled = !!busy || !active || !lightOn() || (!state.white && !color)
+  if (state.maxrun) {
+    el('enabled').checked = state.maxrun.enabled
+    for (const [id, value] of [['fanLimit',state.maxrun.fan_limit_min],['lightLimit',state.maxrun.light_limit_min]])
+      if (document.activeElement !== el(id)) el(id).value = value
+  }
+  show('cancel', !!state.timer_until)
+  if (!state.timer_until) chosen = 0
+  for (const b of timers) b.setAttribute('aria-pressed', Number(b.dataset.minutes) === chosen)
+  countdown()
+}
+function countdown() {
+  const seconds = Math.max(0, Math.ceil((Date.parse(state.timer_until) - Date.now()) / 1000))
+  el('remaining').textContent = !state.timer_until ? 'Off' : seconds ? Math.floor(seconds/60) + ':' + String(seconds%60).padStart(2,'0') : 'Turning off…'
+}
+async function poll() {
+  if (busy) return
+  const version = ++pollVersion
+  try {
+    const result = await call('/state')
+    if (version !== pollVersion) return
+    state = result
+    fallback = state.favoriteNotice === undefined
+    if (firstReading && !state.reached) setup = true
+    firstReading = false
+    if (state.problem?.includes('Choose a fan') || !state.bluetooth?.powered) setup = true
+    if (problem === 'Check the Mac bridge and reload.' || problem === 'Enter the token from the Mac.') problem = ''
+    render()
+    if (setup && state.bluetooth?.state === 'notDetermined' && owner && !permissionRequested) {
+      permissionRequested = true
+      await call('/authorize', {})
+    }
+    if (setup && state.bluetooth?.powered && !scanned && Date.now()-lastScan > 6000) await discover()
+  } catch (err) {
+    if (version !== pollVersion) return
+    if (window.CHROMA_API && !demo && firstReading && el('login').hidden) {
+      location.replace(location.pathname + '?demo=1')
+      return
+    }
+    problem = el('login').hidden ? 'Check the Mac bridge and reload.' : err.message
+    state = {...state, reached:false, updated_at:null}
+    render()
+  }
+}
+async function discover() {
+  lastScan = Date.now()
+  el('signal').textContent = 'Looking for your fan…'
+  try {
+    const found = await call('/discover')
+    const matches = found.filter(f => f.compatible !== false)
+    const selected = matches.find(f => f.selected) || (matches.length === 1 ? matches[0] : null)
+    scanned = !!selected || matches.length > 1
+    el('signal').textContent = selected ? selected.name + ' · ' + selected.rssi + ' dBm' :
+      matches.length > 1 ? 'Choose one fan.' : 'Turn on the wall switch and close the phone app.'
+    if (found.some(f => f.compatible === false)) el('signal').textContent += ' Unknown model nearby. Check the model label.'
+    el('choices').replaceChildren()
+    if (matches.length > 1 && !selected) for (const [i, fan] of matches.entries()) {
+      const button = document.createElement('button')
+      button.textContent = 'Fan ' + (i+1) + ' · ' + fan.rssi + ' dBm'
+      button.onclick = async () => {
+        if (await send('/select', {id:fan.id}, 'Connecting…')) {
+          el('choices').replaceChildren()
+          el('signal').textContent = fan.name + ' · ' + fan.rssi + ' dBm'
+        }
+      }
+      el('choices').append(button)
+    }
+  } catch { el('signal').textContent = 'Waiting for the radio to finish. Trying again shortly.' }
+}
+async function send(path, body, message) {
+  if (busy) return false
+  pollVersion++
+  busy = message
+  problem = ''
+  render()
+  try {
+    const result = await call(path, body)
+    state = result.state || result
+    if (body.type === 'timer') chosen = body.minutes
+    if (result.action) problem = result.action
+    return true
+  } catch (err) { problem = err.message; return false }
+  finally { busy = ''; render() }
+}
+function cmd(body, message) { return send('/cmd', body, message) }
+function choose(rgb, after) {
+  const action = async () => {
+    if (await cmd({type:'color',rgb,brightness:Number(el('brightness').value)},'Saving Favorite 1…')) after?.()
+  }
+  if (state.favoriteNotice ?? !localStorage.getItem(storage)) {
+    pendingColor = action
+    el('notice').showModal()
+  } else action()
+}
+el('accept').onclick = async () => {
+  el('notice').close()
+  if (fallback) localStorage.setItem(storage,'yes')
+  else if (!await send('/notice', {}, 'Saving your choice…')) return
+  await pendingColor()
+}
+el('cancelColor').onclick = () => el('notice').close()
+for (const b of swatches) b.onclick = () => choose(b.dataset.color.match(/../g).map(n => parseInt(n,16)))
+el('custom').onchange = () => choose(el('custom').value.slice(1).match(/../g).map(n => parseInt(n,16)))
+el('fan').onclick = () => cmd({type:'fan',on:!state.fan},'Switching the fan…')
+el('white').onclick = () => cmd({type:state.white ? 'white' : 'backwhite',on:false},'Switching the white light…')
+el('off').onclick = () => cmd({type:'alloff'},'Turning everything off…')
+el('brightness').oninput = () => { editing = true; el('percent').textContent = el('brightness').value + '%' }
+el('brightness').onchange = () => { editing = false; cmd({type:'brightness',value:Number(el('brightness').value)},'Dimming…') }
+for (const b of timers) b.onclick = () => cmd({type:'timer',minutes:Number(b.dataset.minutes),target:'all'},'Setting the timer…')
+el('cancel').onclick = () => cmd({type:'timer',minutes:0,target:'all'},'Canceling the timer…')
+el('limits').onchange = event => {
+  const field = event.target
+  if (!field.reportValidity()) return
+  const key = {fanLimit:'maxRunFanMinutes',lightLimit:'maxRunLightMinutes',enabled:'maxRunEnabled'}[field.id]
+  send('/settings',{[key]:field.type==='checkbox' ? field.checked : field.valueAsNumber},'Saving limits…')
+}
+el('wizard').onclick = () => { setup = true; scanned = false; lastScan = 0; poll() }
+el('done').onclick = () => { setup = false; render() }
+el('test').onclick = async () => {
+  if (state.fan) { el('checks').textContent = 'Turn off the fan before testing.'; return }
+  const ok = fallback ? await cmd({type:'read'},'Checking the link…') : await send('/test',{},'Testing the fan…')
+  if (!ok) { el('checks').textContent = 'Fan write unconfirmed. Check the wall switch.'; return }
+  if (fallback) {
+    let on = false, off = false
+    try { on = await cmd({type:'fan',on:true},'Testing the fan…') && state.fan }
+    finally { off = await cmd({type:'fan',on:false},'Turning the fan off…') && !state.fan }
+    if (!on || !off) { el('checks').textContent = 'Fan write unconfirmed. Check the wall switch.'; return }
+  }
+  el('checks').textContent = 'Link connected. Status received. Fan write confirmed.'
+  show('green',true)
+}
+el('tryGreen').onclick = () => choose([0,255,0], () => show('answer',true))
+for (const id of ['yes','no']) el(id).onclick = async () => {
+  if (!fallback) await send('/answer',{green:id==='yes'},'Recording your answer…')
+  else localStorage.setItem('green',id)
+  el('checks').textContent = id==='yes' ? 'You saw green.' : 'You did not see green.'
+  show('answer',false)
+  await cmd({type:fallback ? 'alloff' : 'coloroff'},'Turning off color…')
+}
+el('diagnose').onclick = () => {
+  const checks = [['Bluetooth permission',state.bluetooth?.state==='allowedAlways' && state.bluetooth.powered],
+    ['Fan in range',known()],['Mac bridge',!!state.bluetooth && !problem],['Homebridge link',state.homebridge]]
+  el('layers').replaceChildren(...checks.map(([name,ok]) => {
+    const row = document.createElement('div')
+    row.textContent = name + ' · ' + (ok ? 'Ready' : 'Check')
+    row.className = ok ? 'ok' : 'bad'
+    return row
+  }))
+  el('repair').textContent = !state.bluetooth?.powered ? permission() : state.problem || (!state.homebridge ? 'Check that Homebridge is running and the platform is enabled.' : '')
+  el('doctor').showModal()
+}
+el('close').onclick = () => el('doctor').close()
+el('settings').onclick = async () => {
+  const settings = el('options')
+  settings.hidden = !settings.hidden
+  settings.open = !settings.hidden
+  if (settings.hidden) return
+  show('demoActions',!!demo)
+  show('network',owner && !fallback)
+  if (owner && !fallback) {
+    const data = await call('/lan')
+    show('key', data.enabled)
+    el('token').value = data.token
+    el('lan').textContent = data.enabled ? 'Turn off local network access' : 'Allow local network access'
+  }
+  if (!demo && !el('phrases').children.length) {
+    const phrases = await call('/phrases')
+    for (const {phrase,action} of phrases.slice(0,6)) {
+      const b = document.createElement('button')
+      b.textContent = phrase
+      b.title = action
+      b.onclick = () => {
+        if (action.startsWith('Set the night light')) return choose([255,180,90])
+        return send('/phrase',{text:phrase},'Working…')
+      }
+      el('phrases').append(b)
+    }
+  }
+  settings.scrollIntoView({block:'start'})
+}
+el('lan').onclick = async () => {
+  await call('/lan',{enabled:el('key').hidden})
+  setTimeout(() => location.reload(),1500)
+}
+el('connect').onclick = () => { token = el('secret').value.trim(); problem = ''; poll() }
+el('restart').onclick = () => send('/restart',{},'Restarting…')
+el('busy').onclick = () => { send('/busy',{},'Waiting…'); setTimeout(poll,3200) }
+poll()
+setInterval(poll,5000)
+setInterval(countdown,1000)
+</script>
+</html>

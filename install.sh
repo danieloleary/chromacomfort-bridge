@@ -44,7 +44,7 @@ done
 trap 'fail "Installation stopped. Check free space and your internet connection, then run the installer again."' ERR
 mkdir -p "$agents" "$root" "$HOME/Applications"
 node=$(command -v node || true)
-if [[ -z "$node" ]] || ! "$node" -e 'process.exit(Number(process.versions.node.split(".")[0]) < 22)' 2>/dev/null; then
+if [[ -z "$node" ]] || ! "$node" -e 'process.exit(Number(process.versions.node.split(".")[0]) < 22 ? 1 : 0)' 2>/dev/null; then
   case $(uname -m) in
     arm64) arch=arm64; hash=a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14 ;;
     x86_64) arch=x64; hash=584e8ea7a28ae61bd74d550c23883026b6febf7c0def35588a0ff62128875272 ;;
@@ -79,7 +79,12 @@ agent() {
   /usr/bin/plutil -insert Label -string "$label" "$file"
   /usr/bin/plutil -insert KeepAlive -bool YES "$file"
   /usr/bin/plutil -insert ProgramArguments -json '[]' "$file"
-  for arg in "$@"; do /usr/bin/plutil -insert ProgramArguments.-append -string "$arg" "$file"; done
+  local index=0
+  for arg in "$@"; do
+    /usr/bin/plutil -insert "ProgramArguments.$index" -string "$arg" "$file"
+    index=$((index+1))
+  done
+  /usr/bin/plutil -lint "$file" >/dev/null
   launchctl bootstrap "$domain" "$file" 2>/dev/null || fail 'Sign into the Mac desktop and try again.'
 }
 agent radio "$app/Contents/MacOS/chromad"
