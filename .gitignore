@@ -1,0 +1,10 @@
+node_modules/
+.DS_Store
+*.log
+*.jsonl
+state.json
+settings.json
+*.app/
+.env*
+.build/
+output/
