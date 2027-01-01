@@ -79,7 +79,12 @@ agent() {
   /usr/bin/plutil -insert Label -string "$label" "$file"
   /usr/bin/plutil -insert KeepAlive -bool YES "$file"
   /usr/bin/plutil -insert ProgramArguments -json '[]' "$file"
-  for arg in "$@"; do /usr/bin/plutil -insert ProgramArguments.-append -string "$arg" "$file"; done
+  local index=0
+  for arg in "$@"; do
+    /usr/bin/plutil -insert "ProgramArguments.$index" -string "$arg" "$file"
+    index=$((index+1))
+  done
+  /usr/bin/plutil -lint "$file" >/dev/null
   launchctl bootstrap "$domain" "$file" 2>/dev/null || fail 'Sign into the Mac desktop and try again.'
 }
 agent radio "$app/Contents/MacOS/chromad"
