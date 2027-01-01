@@ -22,7 +22,7 @@ Exactly 19 bytes. The following example requests fan on.
 | 5 | Opcode | See below |
 | 6–8 | R G B | Three unsigned bytes |
 | 9 | Dim | 1–100 for brightness, otherwise 0 |
-| 10 | `1e` | Default. Use `00` for sweep start |
+| 10 | `1e` | Default. The attempted color sequence uses `00` |
 | 11–12 | `01 18` | Fixed in bridge commands |
 | 13–18 | Six zeroes | Padding |
 
@@ -30,7 +30,7 @@ Exactly 19 bytes. The following example requests fan on.
 | --- | --- | --- |
 | 01 / 02 | Fan on / off | Fan bit |
 | 03 / 04 | White on / off | White bit. On uses dim 100 or requested brightness |
-| 05 / 06 | Wall color on / off | Sweep start uses 32 writes. Stop requires sweep and RGB clear |
+| 05 / 06 | Wall color on / off | Start attempts 32 writes. Stop requires bits `10` and `20` clear |
 | 0b / 0c | Activate / deactivate Favorite 1 | Favorite bit |
 | 0d | Save Favorite 1 | Favorite bit remains set. This cannot establish the hue |
 
@@ -51,7 +51,7 @@ Require exactly 19 bytes. Reject command echoes, malformed frames and frames wit
 | `80` | Fan |
 | `40` | White |
 | `20` | RGB |
-| `10` | Sweep |
+| `10` | Color sequence flag (see [limitations](#limitations)) |
 | `08` | Favorite |
 | `04`, `02`, `01` | Uninterpreted |
 
@@ -65,7 +65,13 @@ Test bits independently. `88` means fan and favorite. A missing status means unk
 
 Changing color overwrites Favorite 1. A direct save outside that context can leave the previous color in place. The bridge records RGB only after the sequence succeeds. A restart clears the reported RGB. The fan can still hold its saved color. Brightness changes use the active mode without a save. Color off tries `0c` then `06` if needed. All off tries `02`, `04`, `0c`, `06`, stopping once the mask confirms darkness and fan off.
 
-## Timing and failures
+## Limitations
+
+**Party mode is not yet working.** On the tested unit the color sets, but the sweep bit stays off over this control path, even with the vendor app’s own frame. The bridge reports the failure.
+
+**Auto-off.** A one-shot timer shuts off the fan and lights together. The standing max-run guard stops each load at its own limit even without a timer. Allow about half a minute after expiry for the radio to connect, send a burst and verify the result.
+
+### Timing and failures
 
 Subscribe before writing. A normal burst repeats the same 19 bytes 14 times at 120 ms intervals. The radio waits 25 ms for flow control when CoreBluetooth blocks writes. After each burst, require a new status and 1.5 seconds of stable mask and brightness. Identical periodic notifications do not restart that interval. The status deadline is eight seconds. A read can use the initial subscription notification.
 

@@ -37,6 +37,13 @@ button:disabled{opacity:.5;cursor:wait}button:focus-visible,summary:focus-visibl
 .label{display:flex;justify-content:space-between;font-size:14px;font-weight:500;margin:12px 0 6px}
 output{color:#596276;font-size:13px}
 #brightness{width:100%;accent-color:var(--ink);margin:0;height:28px}
+#tryPhrase{display:flex;gap:8px;margin:10px 0}
+#tryPhrase input{flex:1;min-width:0;padding:10px;border:1px solid #ccc4b6;border-radius:12px;background:var(--paper)}
+#tryPhrase button{border-radius:12px;padding:0 16px}
+#examples{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-bottom:12px}
+#phraseReply{font-size:14px;text-align:center;color:#435168;margin-bottom:10px}
+#phraseReply:empty{display:none}
+#examples button{background:var(--paper);border-radius:14px;padding:0 12px;min-height:36px;font-size:13px}
 .timer button{flex:1;border-radius:15px;font-weight:500}.timer [aria-pressed=true],.primary{background:var(--ink);color:white}
 .action{justify-content:space-between;gap:6px;margin-top:10px}
 .action button{padding:0 9px}#off{color:#934135}
@@ -108,6 +115,14 @@ footer{color:#716b64;font-size:12px;line-height:1.45;text-align:center;margin-to
 </div>
 <label class="label" for="brightness">Brightness <output id="percent"></output></label>
 <input id="brightness" type="range" min="1" max="100" value="100">
+<div id="demoPhrases" hidden>
+<div id="tryPhrase">
+<input id="sentence" aria-label="Try a phrase" placeholder="fan for 30" maxlength="512">
+<button class="primary" id="submitPhrase">Try it</button>
+</div>
+<div id="examples"></div>
+<p id="phraseReply" role="status"></p>
+</div>
 <div class="label">Off timer <output id="remaining"></output></div>
 <div class="timer"><button data-minutes="20">20 min</button><button data-minutes="40">40 min</button><button data-minutes="60">60 min</button></div>
 <div class="action"><button id="off">All off</button><button id="cancel" hidden>Cancel timer</button><button id="diagnose">Doctor</button><button id="settings">Settings</button></div>
@@ -133,7 +148,7 @@ footer{color:#716b64;font-size:12px;line-height:1.45;text-align:center;margin-to
 'use strict'
 
 // This function is embedded in the standalone HTML and used by the stdio server.
-function simulatedFan() {
+function simulatedFan(phraseBook) {
   let fan = false, white = false, favorite = false, sweep = false, brightness = 0
   let color = null, slot = null, saved = 0, deadline = 0, fanSince = 0, lightSince = 0
   let notice = true, selfTest = null, busyUntil = 0, updated = Date.now()
@@ -170,6 +185,13 @@ function simulatedFan() {
     }
   }
   async function call(path, body = {}) {
+    if (path === '/phrase') {
+      const row = phraseBook.resolve(body.text)
+      if (row.error) throw Error(row.error + ' ' + row.suggestions.join(', '))
+      for (const command of row.commands) await call('/cmd', command)
+      const result = state()
+      return {action: phraseBook.answer(row, result), state: result}
+    }
     if (path === '/state') return state()
     if (path === '/discover') return [{name: 'Chroma-Comfort', id: 'demo', rssi: -52, compatible: true, selected: true}]
     if (path === '/busy') { busyUntil = Date.now() + 3000; return state() }
@@ -203,7 +225,8 @@ function simulatedFan() {
       if (!lit() || (!white && !color)) throw Error('Choose a light first.')
       brightness = body.value
     } else if (body.type === 'sweep') {
-      sweep = body.on
+      if (body.on) throw Error('Party mode is not yet working. The light did not confirm the change.')
+      sweep = false
       favorite = white = false
       brightness = 100
     } else if (body.type === 'coloroff') favorite = sweep = false
@@ -217,6 +240,278 @@ function simulatedFan() {
 }
 
 if (typeof module !== 'undefined') module.exports = simulatedFan
+
+const phraseBook = (() => {
+  const module = {}
+  {
+'use strict'
+
+const opcode = {
+  fanOn: 1, fanOff: 2, whiteOn: 3, whiteOff: 4, wallOn: 5, wallOff: 6,
+  activate: 11, deactivate: 12, save: 13
+}
+
+function frame(code, rgb = [0, 0, 0], dim = 0, speed = 0x1e) {
+  return Buffer.from([0x3a, 0x11, 5, 0, 0x40, code, ...rgb, dim, speed, 1, 0x18,
+    0, 0, 0, 0, 0, 0]).toString('hex')
+}
+
+function flags(mask) {
+  const bit = n => mask == null ? null : Boolean(mask & n)
+  return {fan: bit(128), white: bit(64), rgb_on: bit(32), sweep: bit(16), favorite: bit(8)}
+}
+
+function lights(s) {
+  return Boolean(s.white || s.rgb_on || s.favorite || s.sweep)
+}
+
+class InputError extends Error {}
+
+function integer(n, min, max) {
+  return Number.isInteger(n) && n >= min && n <= max
+}
+
+function validate(c) {
+  if (!c || typeof c !== 'object' || Array.isArray(c)) throw new InputError('Send a JSON command.')
+  switch (c.type) {
+    case 'fan':
+    case 'white':
+    case 'sweep':
+      if (typeof c.on !== 'boolean') throw new InputError('Set on to true or false.')
+      break
+    case 'color':
+      if (!Array.isArray(c.rgb) || c.rgb.length !== 3 || !c.rgb.every(x => integer(x, 0, 255)))
+        throw new InputError('Choose three RGB values from 0 to 255.')
+      if (!integer(c.brightness, 1, 100)) throw new InputError('Choose brightness from 1 to 100.')
+      break
+    case 'brightness':
+      if (!integer(c.value, 1, 100)) throw new InputError('Choose a brightness from 1 to 100.')
+      break
+    case 'timer':
+      if (!integer(c.minutes, 0, 10080) || c.target !== 'all')
+        throw new InputError('Use 0 to 10080 minutes and target all.')
+      break
+    case 'coloroff':
+    case 'backwhite':
+    case 'read':
+    case 'alloff': break
+    default: throw new InputError('Choose fan, white, color, sweep, backwhite, brightness, alloff, timer or read.')
+  }
+  return c
+}
+
+function steps(c, state) {
+  const step = (bytes, verify) => ({bytes, verify})
+  switch (c.type) {
+    case 'fan':
+      return [step(frame(c.on ? opcode.fanOn : opcode.fanOff), s => s.fan === c.on)]
+    case 'white':
+      return [step(frame(c.on ? opcode.whiteOn : opcode.whiteOff, undefined, c.on ? 100 : 0),
+        s => s.white === c.on)]
+    case 'backwhite':
+      return [step(frame(opcode.whiteOn, undefined, 100),
+        s => s.white && s.brightness === 100 && !s.favorite && !s.rgb_on && !s.sweep)]
+    case 'sweep': {
+      // The wall control uses a long press to start a sweep. Use the radio's
+      // longest supported burst and require the fan's sweep bit on readback.
+      const bytes = c.on ? {hex: frame(opcode.wallOn, undefined, 0, 0), repeat: 32} : frame(opcode.wallOff)
+      return [step(bytes, s => s.sweep === c.on && (c.on || !s.rgb_on))]
+    }
+    case 'color':
+      return [
+        step(frame(opcode.activate, undefined, 100), s => s.favorite),
+        step(frame(opcode.save, c.rgb, 100), s => s.favorite),
+        step(frame(opcode.activate, c.rgb, c.brightness), s => s.favorite && s.brightness === c.brightness)
+      ]
+    case 'brightness': {
+      if (!lights(state)) throw new InputError('Turn on a light first.')
+      if (state.white) return [step(frame(opcode.whiteOn, undefined, c.value),
+        s => s.white && s.brightness === c.value)]
+      if (!state.last_color_rgb) throw new InputError('Choose a color first.')
+      const code = state.favorite ? opcode.activate : opcode.wallOn
+      return [step(frame(code, state.last_color_rgb, c.value),
+        s => (state.favorite ? s.favorite : s.rgb_on) && s.brightness === c.value)]
+    }
+    case 'coloroff': {
+      const off = s => !s.favorite && !s.rgb_on && !s.sweep
+      return [step(frame(opcode.deactivate), off), step(frame(opcode.wallOff), off)]
+    }
+    case 'alloff':
+    case 'lightoff': {
+      const all = c.type === 'alloff'
+      const off = s => !lights(s) && (!all || !s.fan)
+      const list = []
+      if (all) list.push(step(frame(opcode.fanOff), off))
+      list.push(step(frame(opcode.whiteOff), off), step(frame(opcode.deactivate), off),
+        step(frame(opcode.wallOff), off))
+      return list
+    }
+    case 'read': return []
+    default: throw new InputError('Choose a supported command.')
+  }
+}
+
+module.exports = {flags, lights, InputError, integer, steps, validate}
+  }
+  const dependencies = {'./protocol': module.exports, './palette.json': {
+  "red": [255, 0, 0],
+  "green": [0, 255, 0],
+  "blue": [0, 0, 255],
+  "warm white": [255, 228, 181],
+  "sea foam": [168, 216, 234],
+  "lavender": [195, 166, 232],
+  "grapefruit": [255, 90, 95],
+  "sunflower": [255, 210, 63],
+  "cantaloupe": [255, 159, 69],
+  "cucumber": [198, 241, 109],
+  "orange": [255, 120, 0],
+  "pink": [255, 105, 180],
+  "purple": [128, 0, 255]
+}}
+  const require = name => dependencies[name]
+'use strict'
+
+const {InputError, lights, validate} = require('./protocol')
+const palette = require('./palette.json')
+
+const fan = on => ({type: 'fan', on})
+const white = on => ({type: 'white', on})
+const timed = minutes => [fan(true), {type: 'timer', target: 'all', minutes}]
+const color = (rgb, brightness = 100) => ({type: 'color', rgb, brightness})
+const minutesText = n => n + (n === 1 ? ' minute' : ' minutes')
+const onOff = on => on ? 'on' : 'off'
+
+const table = []
+function add(phrases, action, ...commands) {
+  for (const phrase of phrases) table.push({phrase, action, commands})
+}
+
+add(['I pooped', 'Grandpa pooped', 'someone pooped in the guest bath',
+  'it stinks in the guest bathroom', 'clear the air'], 'Run the fan for 30 minutes', ...timed(30))
+add(['turn on the guest bathroom fan', 'turn the bathroom fan on', 'fan on'],
+  'Turn on the fan', fan(true))
+add(['turn off the guest bathroom fan', 'turn the bathroom fan off', 'fan off'],
+  'Turn off the fan', fan(false))
+add(['run the fan for 20 minutes', 'fan for 20'], 'Run the fan for 20 minutes', ...timed(20))
+add(['fan for an hour'], 'Run the fan for 60 minutes', ...timed(60))
+add(['turn on the guest bathroom light', 'bathroom light on'], 'Turn on the white light', white(true))
+add(['turn off the guest bathroom lights', 'turn off the light in the bathroom', 'bathroom light off'],
+  'Turn off the white light', white(false))
+add(['turn the guest bath light red'], 'Set the light to red', color(palette.red))
+add(['make the bathroom green'], 'Set the light to green', color(palette.green))
+add(['set the guest bathroom light to blue'], 'Set the light to blue', color(palette.blue))
+add(['party mode', 'start the colors'], 'Start the color sweep', {type: 'sweep', on: true})
+add(['stop the colors'], 'Stop the color sweep', {type: 'sweep', on: false})
+add(['back to white'], 'Switch to white light', {type: 'backwhite'})
+add(['shower mode'], 'Turn on the fan and set the white light to 100%', fan(true), {type: 'backwhite'})
+add(['night light'], 'Set the night light to warm white at 25%', color([255, 180, 90], 25))
+add(['turn off everything in the guest bathroom', 'reset the guest bath', 'all off'],
+  'Turn everything off and clear the timer', {type: 'alloff'})
+add(['is the fan on'], 'Check the fan', {type: 'read'})
+add(['is anything on in the guest bathroom'], 'Check the fan and lights', {type: 'read'})
+add(['how long has the fan been on'], 'Check the fan run time', {type: 'read'})
+
+function normalize(text) {
+  return text.toLowerCase()
+    .replace(/[,!?]+|\.(?=\s|$)/g, ' ')
+    .replace(/\b(?:hey\s+siri|please|um+|uh+|er+|thanks|thank\s+you)\b/g, ' ')
+    .replace(/\s+/g, ' ').trim()
+    .replace(/^(?:can|could|would|will) you /, '')
+    .replace(/\b(?:(?:guest|kids['’]?) )?bath(?:room)?\b/g, 'bathroom')
+}
+
+const units = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ')
+const tens = 'twenty thirty forty fifty sixty seventy eighty ninety'.split(' ')
+const numbers = new Map(units.map((word, n) => [word, n]))
+for (const [index, word] of tens.entries()) {
+  const value = (index + 2) * 10
+  numbers.set(word, value)
+  for (let i = 1; i < 10; i++) numbers.set(word + ' ' + units[i], value + i)
+}
+
+function underThousand(words) {
+  const match = /^(one|two|three|four|five|six|seven|eight|nine|a) hundred(?: (?:and )?(.+))?$/.exec(words)
+  if (!match) return numbers.get(words)
+  const hundreds = match[1] === 'a' ? 1 : numbers.get(match[1])
+  return hundreds * 100 + (match[2] ? numbers.get(match[2]) : 0)
+}
+
+function number(text) {
+  if (/^\d+$/.test(text)) return Number(text)
+  const words = text.replace(/-/g, ' ')
+  const match = /^(a|one|two|three|four|five|six|seven|eight|nine|ten) thousand(?: (?:and )?(.+))?$/.exec(words)
+  if (!match) return underThousand(words)
+  const thousands = match[1] === 'a' ? 1 : numbers.get(match[1])
+  return thousands * 1000 + (match[2] ? underThousand(match[2]) : 0)
+}
+
+const byText = new Map(table.map(row => [normalize(row.phrase), row]))
+const defaults = ['clear the air', 'fan on', 'fan off', 'shower mode', 'night light', 'all off']
+
+function phrases(usage = {}) {
+  return table.map(({phrase, action}) => ({phrase, action, uses: usage[phrase] ?? 0}))
+    .sort((a, b) => b.uses - a.uses || Number(defaults.includes(b.phrase)) - Number(defaults.includes(a.phrase)))
+}
+
+// Only exact matches can issue commands. Edit distance is for suggestions.
+function distance(a, b) {
+  let previous = Array.from({length: b.length + 1}, (_, i) => i)
+  for (let i = 0; i < a.length; i++) {
+    const next = [i + 1]
+    for (let j = 0; j < b.length; j++) {
+      next.push(Math.min(next[j] + 1, previous[j + 1] + 1, previous[j] + Number(a[i] !== b[j])))
+    }
+    previous = next
+  }
+  return previous[b.length]
+}
+
+function resolve(text) {
+  if (typeof text !== 'string' || text.length > 512) throw new InputError('Send a phrase of up to 512 characters.')
+  const input = normalize(text)
+  let row = byText.get(input)
+  const duration = /^(run the fan|fan) for (.+)$/.exec(input)
+  if (!row && duration) {
+    const hours = /^(.+) hours?$/.exec(duration[2])
+    const n = hours ? (hours[1] === 'an' ? 1 : number(hours[1])) * 60 :
+      number(duration[2].replace(/ min(?:ute)?s?$/, ''))
+    if (n >= 1 && n <= 10080) {
+      const example = duration[1] === 'fan' ? 'fan for 20' : 'run the fan for 20 minutes'
+      row = {phrase: example, action: 'Run the fan for ' + minutesText(n), commands: timed(n)}
+    }
+  }
+  const match = /^(turn the bathroom light|make the bathroom|set the bathroom light to) (.+)$/.exec(input)
+  if (!row && match && Object.hasOwn(palette, match[2])) {
+    const example = {'turn the bathroom light': 'turn the guest bath light red',
+      'make the bathroom': 'make the bathroom green', 'set the bathroom light to': 'set the guest bathroom light to blue'}
+    row = {phrase: example[match[1]], action: 'Set the light to ' + match[2], commands: [color(palette[match[2]])]}
+  }
+  if (row) return {...row, commands: row.commands.map(validate)}
+  const suggestions = table.map(({phrase}) => ({phrase, score: distance(input, normalize(phrase))}))
+    .sort((a, b) => a.score - b.score).slice(0, 3).map(item => item.phrase)
+  return {error: 'I didn’t understand that. Try one of these phrases.', suggestions}
+}
+
+function answer(row, state) {
+  if (row.commands[0].type !== 'read') {
+    const past = {Run: 'Started', Turn: 'Turned', Set: 'Set', Start: 'Started', Stop: 'Stopped', Switch: 'Switched'}
+    return row.action.replace(/^\w+/, verb => past[verb]).replace('and clear the timer', 'and cleared the timer') + '.'
+  }
+  if (row.phrase === 'is the fan on') return 'The fan is ' + onOff(state.fan) + '.'
+  if (row.phrase === 'is anything on in the guest bathroom') {
+    return 'The fan is ' + onOff(state.fan) + ' and the light is ' + onOff(lights(state)) + '.'
+  }
+  if (!state.fan) return 'The fan is off.'
+  const seconds = Math.round(state.maxrun.fan_on_min * 60)
+  const rest = seconds % 60
+  const secondsText = rest + (rest === 1 ? ' second' : ' seconds')
+  const duration = seconds < 60 ? secondsText : minutesText(Math.floor(seconds / 60)) + (rest ? ' and ' + secondsText : '')
+  return 'The fan has been on for ' + duration + '.'
+}
+
+module.exports = {phrases, resolve, answer, palette}
+  return module.exports
+})()
 // DEMO END
 </script>
 <script>
@@ -225,7 +520,7 @@ const el = id => document.getElementById(id)
 const params = new URLSearchParams(location.search)
 const base = (window.CHROMA_API || location.origin).replace(/\/$/, '')
 const isDemo = params.get('demo') === '1' || location.protocol === 'file:' || (!window.CHROMA_API && !location.port)
-const demo = isDemo ? simulatedFan() : null
+const demo = isDemo ? simulatedFan(phraseBook) : null
 const owner = !demo && base === location.origin && ['127.0.0.1','localhost'].includes(location.hostname)
 let token = window.CHROMA_TOKEN || ''
 let state = {}, busy = '', problem = '', editing = false, setup = params.has('setup'), scanned = false
@@ -266,7 +561,7 @@ function render() {
   const matched = swatches.find(b => b.dataset.color === color)
   el('mode').textContent = demo ? 'Demo · Simulated fan' : 'Live · Bluetooth fan'
   el('status').textContent = busy || problem || state.problem || (active ?
-    (state.fan ? 'Fan on' : 'Fan off') + ' · ' + (state.white ? 'White light' : state.sweep ? 'Color sweep' :
+    (state.fan ? 'Fan on' : 'Fan off') + ' · ' + (state.white ? 'White light' : state.sweep ? 'Color active' :
       color ? (matched?.title || 'Custom color') + ' · Last set' : lightOn() ? 'Color unknown' : 'Lights off') : 'Waiting for the fan')
   show('setup', setup)
   show('controls', !setup && el('login').hidden)
@@ -358,6 +653,7 @@ async function discover() {
 async function send(path, body, message) {
   if (busy) return false
   pollVersion++
+  el('phraseReply').textContent = ''
   busy = message
   problem = ''
   render()
@@ -365,12 +661,38 @@ async function send(path, body, message) {
     const result = await call(path, body)
     state = result.state || result
     if (body.type === 'timer') chosen = body.minutes
-    if (result.action) problem = result.action
+    if (demo && path === '/phrase') el('phraseReply').textContent = result.action
+    else if (result.action) problem = result.action
     return true
-  } catch (err) { problem = err.message; return false }
+  } catch (err) {
+    if (demo && path === '/phrase') el('phraseReply').textContent = err.message
+    else problem = err.message
+    return false
+  }
   finally { busy = ''; render() }
 }
 function cmd(body, message) { return send('/cmd', body, message) }
+if (demo) {
+  show('demoPhrases', true)
+  const runPhrase = text => {
+    const row = phraseBook.resolve(text)
+    const action = () => send('/phrase', {text}, 'Working…')
+    if (state.favoriteNotice && row.commands?.some(c => c.type === 'color')) {
+      pendingColor = action
+      el('notice').showModal()
+    } else action()
+  }
+  el('submitPhrase').onclick = () => runPhrase(el('sentence').value)
+  el('sentence').onkeydown = event => {
+    if (event.key === 'Enter' && !event.isComposing) el('submitPhrase').click()
+  }
+  for (const {phrase} of phraseBook.phrases().filter(row => row.phrase.includes('pooped'))) {
+    const button = document.createElement('button')
+    button.textContent = phrase
+    button.onclick = () => runPhrase(phrase)
+    el('examples').append(button)
+  }
+}
 function choose(rgb, after) {
   const action = async () => {
     if (await cmd({type:'color',rgb,brightness:Number(el('brightness').value)},'Saving Favorite 1…')) after?.()

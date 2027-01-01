@@ -15,28 +15,29 @@ function add(phrases, action, ...commands) {
   for (const phrase of phrases) table.push({phrase, action, commands})
 }
 
-add(['it stinks in the bathroom', 'clear the air'], 'Run the fan for 30 minutes', ...timed(30))
-add(['turn on the bathroom fan', 'turn the bathroom fan on', 'fan on'],
+add(['I pooped', 'Grandpa pooped', 'someone pooped in the guest bath',
+  'it stinks in the guest bathroom', 'clear the air'], 'Run the fan for 30 minutes', ...timed(30))
+add(['turn on the guest bathroom fan', 'turn the bathroom fan on', 'fan on'],
   'Turn on the fan', fan(true))
-add(['turn off the bathroom fan', 'turn the bathroom fan off', 'fan off'],
+add(['turn off the guest bathroom fan', 'turn the bathroom fan off', 'fan off'],
   'Turn off the fan', fan(false))
 add(['run the fan for 20 minutes', 'fan for 20'], 'Run the fan for 20 minutes', ...timed(20))
 add(['fan for an hour'], 'Run the fan for 60 minutes', ...timed(60))
-add(['turn on the bathroom light', 'bathroom light on'], 'Turn on the white light', white(true))
-add(['turn off the bathroom lights', 'turn off the light in the bathroom', 'bathroom light off'],
+add(['turn on the guest bathroom light', 'bathroom light on'], 'Turn on the white light', white(true))
+add(['turn off the guest bathroom lights', 'turn off the light in the bathroom', 'bathroom light off'],
   'Turn off the white light', white(false))
-add(['turn the bath light red'], 'Set the light to red', color(palette.red))
+add(['turn the guest bath light red'], 'Set the light to red', color(palette.red))
 add(['make the bathroom green'], 'Set the light to green', color(palette.green))
-add(['set the bathroom light to blue'], 'Set the light to blue', color(palette.blue))
+add(['set the guest bathroom light to blue'], 'Set the light to blue', color(palette.blue))
 add(['party mode', 'start the colors'], 'Start the color sweep', {type: 'sweep', on: true})
 add(['stop the colors'], 'Stop the color sweep', {type: 'sweep', on: false})
 add(['back to white'], 'Switch to white light', {type: 'backwhite'})
 add(['shower mode'], 'Turn on the fan and set the white light to 100%', fan(true), {type: 'backwhite'})
 add(['night light'], 'Set the night light to warm white at 25%', color([255, 180, 90], 25))
-add(['turn off everything in the bathroom', 'reset the bath', 'all off'],
+add(['turn off everything in the guest bathroom', 'reset the guest bath', 'all off'],
   'Turn everything off and clear the timer', {type: 'alloff'})
 add(['is the fan on'], 'Check the fan', {type: 'read'})
-add(['is anything on in the bathroom'], 'Check the fan and lights', {type: 'read'})
+add(['is anything on in the guest bathroom'], 'Check the fan and lights', {type: 'read'})
 add(['how long has the fan been on'], 'Check the fan run time', {type: 'read'})
 
 function normalize(text) {
@@ -45,7 +46,7 @@ function normalize(text) {
     .replace(/\b(?:hey\s+siri|please|um+|uh+|er+|thanks|thank\s+you)\b/g, ' ')
     .replace(/\s+/g, ' ').trim()
     .replace(/^(?:can|could|would|will) you /, '')
-    .replace(/\b(?:)?bath(?:room)?\b/g, 'bathroom')
+    .replace(/\b(?:(?:guest|kids['’]?) )?bath(?:room)?\b/g, 'bathroom')
 }
 
 const units = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ')
@@ -110,8 +111,8 @@ function resolve(text) {
   }
   const match = /^(turn the bathroom light|make the bathroom|set the bathroom light to) (.+)$/.exec(input)
   if (!row && match && Object.hasOwn(palette, match[2])) {
-    const example = {'turn the bathroom light': 'turn the bath light red',
-      'make the bathroom': 'make the bathroom green', 'set the bathroom light to': 'set the bathroom light to blue'}
+    const example = {'turn the bathroom light': 'turn the guest bath light red',
+      'make the bathroom': 'make the bathroom green', 'set the bathroom light to': 'set the guest bathroom light to blue'}
     row = {phrase: example[match[1]], action: 'Set the light to ' + match[2], commands: [color(palette[match[2]])]}
   }
   if (row) return {...row, commands: row.commands.map(validate)}
@@ -126,7 +127,7 @@ function answer(row, state) {
     return row.action.replace(/^\w+/, verb => past[verb]).replace('and clear the timer', 'and cleared the timer') + '.'
   }
   if (row.phrase === 'is the fan on') return 'The fan is ' + onOff(state.fan) + '.'
-  if (row.phrase === 'is anything on in the bathroom') {
+  if (row.phrase === 'is anything on in the guest bathroom') {
     return 'The fan is ' + onOff(state.fan) + ' and the light is ' + onOff(lights(state)) + '.'
   }
   if (!state.fan) return 'The fan is off.'
