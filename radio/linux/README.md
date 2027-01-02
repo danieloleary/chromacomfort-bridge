@@ -1,5 +1,9 @@
 # ChromaComfort radio for Linux
 
+> **Beta.** This Linux radio is proven against the radio socket contract
+> and its own test suite. It has not yet been proven against a live fan.
+> The Mac radio is the supported path today. Run this only to test it.
+
 Run the radio on the same host as the Node controller. It listens on
 `127.0.0.1:8934` and opens a Bluetooth Low Energy connection for each read or
 command. The fan accepts one connection at a time. Close the phone app and
