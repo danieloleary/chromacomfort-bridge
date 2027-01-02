@@ -1,0 +1,21 @@
+[Unit]
+Description=ChromaComfort Bridge Bluetooth radio
+After=bluetooth.service
+Wants=bluetooth.service
+
+[Service]
+User=chroma-radio
+StateDirectory=chroma-radio
+StateDirectoryMode=0700
+WorkingDirectory=/opt/chroma-radio
+ExecStart=/opt/chroma-radio/venv/bin/python -B /opt/chroma-radio/radio.py
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
