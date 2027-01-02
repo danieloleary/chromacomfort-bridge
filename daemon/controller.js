@@ -8,12 +8,21 @@ const {flags, lights, integer, steps, InputError} = require('./protocol')
 const defaults = {maxRunFanMinutes: 60, maxRunLightMinutes: 120, maxRunEnabled: true, colorSaveMinIntervalSeconds: 5}
 const iso = t => new Date(t).toISOString().replace(/\.\d{3}Z$/, 'Z')
 
-// These radio responses precede the first write. A disconnect can also
-// happen mid-burst, so it must still leave the favorite save pending.
-function beforeWrite(error) {
-  return error.message.startsWith('Radio busy.') ||
-    error.message.startsWith('Fan not found.') ||
-    error.message.startsWith('Bluetooth connecting timed out.')
+// Only these send-stage responses prove that the radio never wrote a frame.
+// A disconnect, a missing reply or a timeout while waiting can follow a save.
+const preWrite = [
+  'Radio busy.', 'Fan not found.', 'Bluetooth unavailable or recovering.',
+  'Bluetooth connecting timed out.', 'Bluetooth services timed out.',
+  'Bluetooth characteristics timed out.', 'Bluetooth subscribing timed out.',
+  'Fan service missing.', 'Fan channels unavailable.', 'Subscription failed.'
+]
+const beforeWrite = error => preWrite.some(prefix => error.message.startsWith(prefix))
+
+function describeFailure(message) {
+  if (message.startsWith('Fan disconnected.')) return 'The Bluetooth link dropped. Check wall power and read the fan state.'
+  if (message.startsWith('Fan not found.')) return 'Fan not found. Check the wall switch and Bluetooth range.'
+  if (message.startsWith('Subscription failed.')) return 'Bluetooth notifications could not start. Retry shortly.'
+  return message.replace(/\. Close the phone app and retry\.$/, '. Check Bluetooth range and retry.')
 }
 
 class SweepError extends Error {}
@@ -63,8 +72,10 @@ class Controller {
     this.signal = null
     this.homebridgeSeen = 0
     this.fresh = false
+    this.nextSession = 0
     this.nextRead = 0
     this.nextSafety = 0
+    this.readDelay = 5000
     this.queue = []
     this.active = false
     this.bluetooth = {state: 'unknown', powered: false}
@@ -88,7 +99,8 @@ class Controller {
       last_color_rgb: this.fresh ? s.last_color_rgb : null,
       updated_at: this.fresh ? s.updated_at : null,
       timer_until: s.timer_until,
-      connected: false,
+      connected: this.connected ?? false,
+      radioPhase: this.radioPhase ?? null,
       bluetooth: this.bluetooth,
       reached: this.reached,
       problem: this.lastError,
@@ -109,9 +121,43 @@ class Controller {
 
   async btstate() {
     try {
-      const reply = await this.radio({op: 'btstate'})
+      const reply = await this.radio({op: 'btstate', details: true})
+      this.connected = reply.connected === true
+      this.radioPhase = reply.phase ?? null
+      this.busy = !!this.radioPhase && this.radioPhase !== 'idle'
       this.bluetooth = {state: reply.authorization, powered: reply.powered}
-    } catch { this.bluetooth = {state: 'unavailable', powered: false} }
+    } catch (error) {
+      if (this.bluetooth.state !== 'unavailable') this.log('RADIO_UNAVAILABLE ' + error.message)
+      this.bluetooth = {state: 'unavailable', powered: false}
+      this.connected = false
+      this.radioPhase = null
+      this.busy = false
+    }
+  }
+
+  async session(request) {
+    // The radio replies after local teardown. Give the peripheral time to
+    // advertise again, including after an interrupted or timed-out request.
+    const wait = this.nextSession - performance.now()
+    if (wait > 0) await delay(Math.ceil(wait))
+    try {
+      return await this.radio(request)
+    } catch (err) {
+      if (err.message.startsWith('Radio busy.') && this.radio.recoverOrphan) {
+        try {
+          if (await this.radio.recoverOrphan()) this.log('RADIO_RESET orphaned session')
+        } catch (error) {
+          this.log('RADIO_RESET_FAILED ' + error.message)
+        }
+      }
+      throw err
+    } finally {
+      this.nextSession = performance.now() + 2000
+      // A transport error is not evidence of an ongoing radio transaction.
+      this.busy = false
+      this.connected = false
+      this.radioPhase = null
+    }
   }
 
   observe(reply) {
@@ -130,31 +176,38 @@ class Controller {
     this.reached = this.fresh = true
     this.busy = false
     this.lastError = null
+    this.readDelay = 5000
     this.nextRead = now + 60000
     save(this.stateFile, s)
     return {...current, brightness: s.brightness}
   }
 
   async run(c) {
-    if (c.type === 'color') {
-      this.state.last_color_rgb = null
-      save(this.stateFile, this.state)
-    }
-    const end = performance.now() + 30000
+    const previousColor = this.state.last_color_rgb
+    const off = ['alloff', 'lightoff', 'coloroff'].includes(c.type)
+    const switchCommand = off || ['fan', 'white', 'sweep', 'backwhite'].includes(c.type)
+    // A scan and connect can take 22 seconds before the first write.
+    const foreground = !c.background && (switchCommand || c.type === 'read')
+    const end = performance.now() + (foreground ? 60000 : 30000)
+    // A matching snapshot only prompts a fresh check. It cannot confirm a command.
+    let checkFirst = ['fan', 'white', 'sweep'].includes(c.type) && this.snapshot()[c.type] === c.on
     let backoff = 500
+    let lastFailure
     for (let attempt = 1; ; attempt++) {
+      if (lastFailure) this.log('RETRY ' + c.type + ' ' + attempt + ' ' + lastFailure)
+      let sending = false
       try {
-        // Recheck an already satisfied switch without sending a second burst.
-        const repeat = ['fan', 'white', 'sweep'].includes(c.type) && this.snapshot()[c.type] === c.on
-        if (c.type === 'read' || c.type === 'brightness' || repeat)
-          this.observe(await this.radio({op: 'status'}))
+        if (c.type === 'read' || c.type === 'brightness' || checkFirst ||
+            (c.type === 'sweep' && c.on && !this.fresh))
+          this.observe(await this.session({op: 'status'}))
         const current = this.snapshot()
         const list = steps(c, current)
-        if (repeat && list[0].verify(current)) return current
-        const off = ['alloff', 'lightoff', 'coloroff'].includes(c.type)
-        if (list.length && !off) {
+        const confirmed = checkFirst && list[0].verify(current)
+        checkFirst = false
+        if (list.length && !off && !confirmed) {
           const request = {op: 'send', frames: list.map(s => s.bytes)}
-          const reply = c.type === 'color' ? await this.saveColor(request) : await this.radio(request)
+          sending = true
+          const reply = c.type === 'color' ? await this.saveColor(request) : await this.session(request)
           const readings = reply.statuses ?? [reply]
           if (readings.length !== list.length) throw new Error('Incomplete status. Retry the command.')
           const observed = readings.map(r => this.observe(r))
@@ -164,46 +217,57 @@ class Controller {
             throw new SweepError('The light reported RGB mode with the sweep flag off.')
           }
           if (!list.every((step, i) => step.verify(observed[i])))
-            throw new Error('Fan did not confirm the change. Close the phone app and retry.')
+            throw new Error('The fan did not confirm the requested state. Check the current state and retry.')
           if (c.type === 'color') {
             const frames = readings.map(r => 'mask=' + r.mask + ' brightness=' + r.brightness)
             this.log('VERIFIED color ' + frames.join(' | '))
           }
         }
-        if (off) {
+        if (off && !confirmed) {
           let done = false
           for (const step of list) {
-            const value = this.observe(await this.radio({op: 'send', frames: [step.bytes]}))
+            sending = true
+            const value = this.observe(await this.session({op: 'send', frames: [step.bytes]}))
             if (step.verify(value)) { done = true; break }
           }
           if (!done) throw new Error('Still on. Check the wall switch and retry.')
         }
+        if (lastFailure) this.log('RECOVERED ' + c.type + ' ' + attempt)
         if (c.type === 'color') this.state.last_color_rgb = c.rgb
         if (c.type === 'alloff') this.state.timer_until = null
         save(this.stateFile, this.state)
         return this.snapshot()
       } catch (err) {
         if (err instanceof InputError) throw err
-        this.log('RETRY ' + c.type + ' ' + attempt + ' ' + err.message)
-        this.lastError = err.message
+        const safe = beforeWrite(err)
+        // A dropped reply can follow a successful write. Keep checking until
+        // a fresh status tells us whether another burst is necessary.
+        if (sending && switchCommand && !safe) checkFirst = true
+        const message = describeFailure(err.message)
+        this.lastError = message
         this.fresh = this.reached = false
-        this.busy = /busy|connecting timed out|disconnected/i.test(err.message)
-        if (/Choose a fan|Bluetooth unavailable|Bluetooth permission|Radio unavailable/.test(err.message)) {
-          this.nextRead = Date.now() + 5000
-          throw err
-        }
+        if (c.type === 'color' && safe) this.state.last_color_rgb = previousColor
         const remaining = end - performance.now()
-        // A lost reply may already have committed the favorite.
-        if (remaining <= 0 || err instanceof SweepError || (c.type === 'color' && !beforeWrite(err))) {
-          this.nextRead = Date.now() + 5000
-          throw err
+        const setup = /Choose a fan|Bluetooth permission/.test(err.message)
+        const unavailable = err.message.startsWith('Bluetooth unavailable')
+        const defer = c.background && (unavailable || err.message.startsWith('Radio ') ||
+          this.queue.length || this.due())
+        const stop = setup || defer || (unavailable && !safe) || err instanceof SweepError ||
+          (c.type === 'color' && !safe)
+        if (!stop && remaining > 0) {
+          await delay(Math.min(backoff, remaining))
+          if (performance.now() < end) {
+            lastFailure = message
+            backoff = Math.min(backoff * 2, 5000)
+            continue
+          }
         }
-        await delay(Math.min(backoff, remaining))
-        if (performance.now() >= end) {
-          this.nextRead = Date.now() + 5000
-          throw err
-        }
-        backoff = Math.min(backoff * 2, 5000)
+        // Release the queue between background probes. Explicit commands and
+        // overdue shutoffs can still run immediately during recovery.
+        this.nextRead = Date.now() + (c.background ? this.readDelay : 5000)
+        if (c.background) this.readDelay = Math.min(this.readDelay * 2, 60000)
+        this.log((defer ? 'DEFERRED' : 'FAILED') + ' ' + c.type + ' ' + attempt + ' ' + message)
+        throw new Error(message)
       }
     }
   }
@@ -216,11 +280,12 @@ class Controller {
   }
 
   async saveColor(request) {
+    this.state.last_color_rgb = null
     this.state.colorSavePending = true
     save(this.stateFile, this.state)
     let reply
     try {
-      reply = await this.radio(request)
+      reply = await this.session(request)
     } catch (err) {
       // A lost reply leaves the marker in place until the next verified
       // transaction, including after restart.
@@ -250,7 +315,17 @@ class Controller {
       return this.snapshot()
     }
     if (c.type === 'discover') {
-      const found = await this.radio({op: 'discover'})
+      const end = performance.now() + 15000
+      let found
+      for (;;) {
+        try {
+          found = await this.session({op: 'discover'})
+          break
+        } catch (err) {
+          if (!/^(Radio busy\.|Bluetooth unavailable or recovering\.)/.test(err.message) ||
+              this.due() || performance.now() >= end) throw err
+        }
+      }
       const matches = found.filter(f => f.compatible)
       this.signal = matches.length === 1 ? matches[0].rssi : null
       return found
@@ -375,7 +450,7 @@ class Controller {
   tick() {
     if (this.active) return
     if (this.due() || this.queue.length) this.advance()
-    else if (this.bluetooth.powered && Date.now() >= this.nextRead) this.submit({type: 'read'}).catch(() => {})
+    else if (this.bluetooth.powered && Date.now() >= this.nextRead) this.submit({type: 'read', background: true}).catch(() => {})
   }
 }
 

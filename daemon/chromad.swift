@@ -235,6 +235,7 @@ private final class Radio: NSObject, NSApplicationDelegate, CBCentralManagerDele
     private var transactionEnd = DispatchTime.distantFuture
     private var generation = 0
     private var timeout: DispatchWorkItem?
+    private var sessionTimeout: DispatchWorkItem?
     private enum Phase { case idle, scanning, discovering, connecting, services, characteristics, subscribing, reading, writing, waiting, disconnecting }
     private var phase = Phase.idle
 
@@ -286,10 +287,12 @@ private final class Radio: NSObject, NSApplicationDelegate, CBCentralManagerDele
         }
     }
 
-    private func createCentral() {
-        central = CBCentralManager(delegate: self, queue: .main, options: [
+    private func createCentral(restore: Bool = true) {
+        // A recovery must not restore the same abandoned connection again.
+        let options: [String: Any]? = restore ? [
             CBCentralManagerOptionRestoreIdentifierKey: "org.chromacomfort.bridge.radio.central"
-        ])
+        ] : nil
+        central = CBCentralManager(delegate: self, queue: .main, options: options)
     }
 
     private func tearDownCentral() {
@@ -314,7 +317,7 @@ private final class Radio: NSObject, NSApplicationDelegate, CBCentralManagerDele
         let id = epoch
         DispatchQueue.main.async { [weak self] in
             guard let self, id == self.epoch, !self.sleeping else { return }
-            self.createCentral()
+            self.createCentral(restore: false)
         }
     }
 
@@ -364,7 +367,20 @@ private final class Radio: NSObject, NSApplicationDelegate, CBCentralManagerDele
         if client === peer { finish(Failure(error: "Client disconnected.")) }
     }
 
+    private func resetSession() {
+        let peer = client
+        NSLog("ChromaRadio resetting stalled %@ session after %d writes", String(describing: phase), sent)
+        recreateCentral()
+        peer?.reply(Failure(error: "Radio session timed out. Retry shortly."))
+    }
+
     func submit(_ request: Request, _ peer: Peer) {
+        // Only a live client or a bounded disconnect can own a non-idle phase.
+        // Check on diagnostics too, even if a phase timer never ran.
+        if phase != .idle {
+            let owned = phase == .disconnecting ? pendingReply != nil : client != nil
+            if !owned || DispatchTime.now() > deadline + 1 { resetSession() }
+        }
         if request.op == "btstate" {
             let authorization: String
             switch CBManager.authorization {
@@ -417,9 +433,16 @@ private final class Radio: NSObject, NSApplicationDelegate, CBCentralManagerDele
         frames = packets
         readings.removeAll()
         activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "BLE transaction")
-        // 12s scan, 10s connect, 18s discovery/subscription, up to eight
-        // frames with 112 writes total and a bounded wait per frame.
-        transactionEnd = .now() + 155
+        // Independent of phase changes. Leave time for the final disconnect
+        // before the brain's socket timeout, including on a cold start.
+        let limit = request.op == "discover" ? 5 : (packets.count <= 1 ? 50 : 155)
+        transactionEnd = .now() + .seconds(limit)
+        let watchdog = DispatchWorkItem { [weak self] in
+            guard let self, self.phase != .idle, DispatchTime.now() >= self.transactionEnd else { return }
+            self.resetSession()
+        }
+        sessionTimeout = watchdog
+        DispatchQueue.main.asyncAfter(deadline: transactionEnd + 1, execute: watchdog)
         if request.op != "discover", let fan = knownFan, fan.state == .disconnected {
             connect(fan, central)
         } else {
@@ -564,6 +587,9 @@ private final class Radio: NSObject, NSApplicationDelegate, CBCentralManagerDele
         }
         guard p === peripheral else { return }
         let peer = client
+        if phase != .disconnecting {
+            NSLog("ChromaRadio link dropped during %@ after %d writes", String(describing: phase), sent)
+        }
         clear()
         peer?.reply(Failure(error: "Fan disconnected. Check wall power and close the phone app."))
     }
@@ -694,6 +720,8 @@ private final class Radio: NSObject, NSApplicationDelegate, CBCentralManagerDele
 
     private func clear() {
         generation += 1
+        sessionTimeout?.cancel()
+        sessionTimeout = nil
         timeout?.cancel()
         timeout = nil
         settleTask?.cancel()
