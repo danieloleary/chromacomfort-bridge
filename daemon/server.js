@@ -61,10 +61,16 @@ async function handle(req, res) {
   if (req.method === 'GET') {
     if (req.url === '/lan' && owner) return respond(res, 200, {enabled: lan, token: key})
     if (req.url === '/phrases') return respond(res, 200, phrases(controller.state.phraseUsage))
-    if (req.url === '/state') {
+    const fresh = req.url === '/state?fresh=1' && req.socket.remoteAddress === '127.0.0.1'
+    if (req.url === '/state' || fresh) {
       if (req.headers['x-chroma-client'] === 'homebridge') controller.homebridgeSeen = Date.now()
+      // Keep polling cheap. A requested fresh read goes through the same
+      // queue as a command.
+      const state = fresh ? await controller.submit({type: 'read'}) : null
       await controller.btstate()
-      return respond(res, 200, controller.snapshot())
+      if (!state) return respond(res, 200, controller.snapshot())
+      const {bluetooth, connected, radioPhase, busy} = controller
+      return respond(res, 200, {...state, bluetooth, connected, radioPhase, busy})
     }
     if (req.url === '/discover') return respond(res, 200, await controller.submit({type: 'discover'}))
   }

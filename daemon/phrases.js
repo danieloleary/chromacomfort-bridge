@@ -45,7 +45,7 @@ function normalize(text) {
     .replace(/\b(?:hey\s+siri|please|um+|uh+|er+|thanks|thank\s+you)\b/g, ' ')
     .replace(/\s+/g, ' ').trim()
     .replace(/^(?:can|could|would|will) you /, '')
-    .replace(/\b(?:)?bath(?:room)?\b/g, 'bathroom')
+    .replace(/\b(?:guest )?bath(?:room)?\b/g, 'bathroom')
 }
 
 const units = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ')
