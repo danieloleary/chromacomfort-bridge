@@ -1,21 +1,28 @@
 name: Bridge
 on:
   pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
   push:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
 permissions:
   contents: read
+concurrency:
+  group: bridge-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Build the radio
-        run: daemon/build.sh
       - name: Check the controller and clients
         run: |
           bash -n install.sh
@@ -34,3 +41,14 @@ jobs:
         run: |
           npm ci --prefix mcp --ignore-scripts --no-audit --no-fund
           node mcp/smoke.js
+  radio:
+    # Only this step needs macOS: daemon/build.sh compiles the radio
+    # helper with swiftc and codesigns the app bundle. It runs on its
+    # own job so the scarce macOS queue no longer gates the checks
+    # above, and its timeout leaves room for that queue.
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the radio
+        run: daemon/build.sh
